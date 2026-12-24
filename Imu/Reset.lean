@@ -27,9 +27,9 @@ exponential of `ε h / 2`, whose derivative at `0` is `h / 2`.  The logarithm's 
 follows from the vector part's, because the product is `1` at `ε = 0` and the factor
 `2 arctan (‖v‖ / w) / ‖v‖` is continuous there with value 2.
 
-The map from unit quaternions to rotation matrices, `x ↦ q x q⁻¹`, which carries the product
-`q(-d) q(d + ε h)` to `Exp(-d) Exp(d + ε h)`, is not formalized here.  The theorems concern exact
-real functions and say nothing about a binary64 evaluation of `Jr`. -/
+The rotation matrix proof in `Imu.ResetRotation` maps unit quaternions to rotations by
+`x ↦ q x q⁻¹`.  It carries the product `q(-d) q(d + ε h)` to `Exp(-d) Exp(d + ε h)`.
+Both calculations use exact real arithmetic. -/
 
 namespace Imu.Reset
 open Matrix Real Quaternion

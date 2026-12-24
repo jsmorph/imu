@@ -66,7 +66,7 @@ F_{\theta\theta}&=-[u]_\times,& F_{\theta b_g}&=-I .
 \end{aligned}
 ```
 
-With coefficients held at the midpoint, $\Phi=\exp(F\Delta t)$ and $P^-=\Phi P\Phi^\top+Q_d$.  The noise matrix $G$ maps accelerometer noise into velocity by $-R$, gyro noise into attitude by $-I$, and bias random walks into the bias coordinates by $I$.  For continuous white noise of intensity $Q_c$, the reference process covariance is $Q_d=\int_0^{\Delta t}\exp(Fs)GQ_cG^\top\exp(F^\top s)\,ds$.  The proposed implementation compares a sparse approximation with that reference across the supported interval range.  Separate tests cover correlations introduced by filtering, resampling, and splitting an increment.
+The [derivative proof](Imu/Dynamics.lean) covers the flat case with constant gravity and zero Earth rate.  With coefficients held at the midpoint, $\Phi=\exp(F\Delta t)$ and $P^-=\Phi P\Phi^\top+Q_d$.  The noise matrix $G$ maps accelerometer noise into velocity by $-R$, gyro noise into attitude by $-I$, and bias random walks into the bias coordinates by $I$.  For continuous white noise of intensity $Q_c$, the reference process covariance is $Q_d=\int_0^{\Delta t}\exp(Fs)GQ_cG^\top\exp(F^\top s)\,ds$.  The proposed implementation compares a sparse approximation with that reference across the supported interval range.  Separate tests cover correlations introduced by filtering, resampling, and splitting an increment.
 
 ## Observation models
 
@@ -137,7 +137,7 @@ J_r=I-\frac{1-\cos\alpha}{\alpha^2}D+
 P_{\rm reset}=J P^+J^\top .
 ```
 
-The reset matrix $J$ has attitude block $J_r$.  Its other diagonal blocks are identities and its off-diagonal blocks vanish.  The implementation needs the limit $J_r(0)=I$, bounds on any series approximation, and a limit on corrections that the linearization can represent.  The reset transforms all cross-covariances.  A failed reset discards the candidate before changing the stored state.
+The reset matrix $J$ has attitude block $J_r$.  Its other diagonal blocks are identities and its off-diagonal blocks vanish.  The [quaternion proof](Imu/Reset.lean) covers $J_r(0)=I$ and the derivative of the local logarithm.  A [second proof](Imu/ResetRotation.lean) gives the tangent of the product of the two rotation matrices.  The [exact reset](Imu/ResetCovariance.lean) preserves positive definiteness for $\alpha<2\pi$.  The [implemented approximation](devnotes.md#motion-calls) has a smaller test range.  The reset transforms all cross-covariances.  A failed reset discards the candidate before changing the stored state.
 
 The [scaled row bound](Imu/RowBound.lean) addresses the [negative midpoint](review.md#reuse-of-a-covariance).  It starts with a finite symmetric rounded matrix $M$ and the enclosed exact matrix $P_\star$.  For positive scales $s_i$ in the units of each coordinate, the endpoints give upper bounds $E_{ij}\ge |(P_\star-M)_{ij}|/(s_i s_j)$.  The calculation rounds upper bounds and the final diagonal sums upward.
 

@@ -163,3 +163,9 @@ The [trial clock](interface.md#synthetic-roll-recording) crosses a GPS week boun
 - [x] Keep the original packet replay reproducible.
 - [x] Exclude future packets and samples from closed epochs.
 - [ ] Check the correction at 2.000 s and the first subsequent prediction.
+
+### Prediction and reset derivatives
+
+For estimated attitude $R$, true attitude $A$, and gyro bias error $\delta b_g$, the [prediction proof](Imu/Dynamics.lean) differentiates $E=R^\top A$.  With estimated body rate $u$ it gives $\dot E=E[u-\delta b_g]_\times-[u]_\times E$.  Linearization at identity gives $-[u]_\times\delta\theta-\delta b_g$.  Differentiating the specific force with respect to local attitude and bias gives $-R[f]_\times\delta\theta-R\delta b_a$.
+
+We asked exaspec to prove the right-local reset, including the zero correction.  The [quaternion proof](Imu/Reset.lean) uses the exponential at zero and a continuous extension of $\arctan(x)/x$.  The [matrix proof](Imu/ResetRotation.lean) differentiates the action on each basis vector.  The [covariance proof](Imu/ResetCovariance.lean) covers all cross entries, preserves the upper bound for any real transform, and proves invertibility of the exact reset below $2\pi$ radians.  The validity of the local linearization is a separate question.
