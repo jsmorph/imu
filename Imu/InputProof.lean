@@ -26,11 +26,13 @@ def ValidObservation (v R g b r z : Array Float) (threshold : Float) : Prop :=
 
 theorem sizedFinite_sound {a : Array Float} {n : UInt64} (fit : a.size < 2^64)
     (ok : sizedFinite a n = true) : Values a n.toNat := by
-  simp only [sizedFinite, Bool.and_eq_true] at ok
-  obtain ⟨size, finite⟩ := ok
-  have eq := congrArg UInt64.toNat (beq_iff_eq.mp size)
-  rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' fit] at eq
-  exact ⟨eq, Demos.Gate.allFinite_sound finite⟩
+  unfold sizedFinite at ok
+  split at ok
+  next size =>
+    have eq := congrArg UInt64.toNat (beq_iff_eq.mp size)
+    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' fit] at eq
+    exact ⟨eq, Demos.Gate.allFinite_sound ok⟩
+  next => contradiction
 
 theorem validObservation_sound {v R g b r z prior noise : Array Float} {threshold : Float}
     (fits : Fits v R g b r z prior noise)

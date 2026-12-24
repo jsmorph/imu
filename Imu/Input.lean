@@ -8,7 +8,7 @@ namespace Imu
 open Library.Numerics.Bounds
 
 def sizedFinite (a : Array Float) (n : UInt64) : Bool :=
-  a.size.toUInt64 == n && Demos.Gate.allFinite a n
+  if a.size.toUInt64 == n then Demos.Gate.allFinite a n else false
 
 def validObservation (v R g b r z : Array Float) (threshold : Float) : Bool :=
   finite threshold && 0.0 ≤ threshold && sizedFinite v 3 && sizedFinite R 9 &&
