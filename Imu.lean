@@ -1,4 +1,3 @@
 module
 
-public import Imu.Master
-public import Imu.Host
+public import Imu.Native
