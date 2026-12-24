@@ -88,6 +88,7 @@ We used [exaspec](https://exaspec.com) to derive the observation matrix, prove t
 
 | Claim | Lean proof |
 |---|---|
+| A moving antenna adds its rotated local velocity to the fixed-offset prediction.  One velocity measurement can also result from a rigid aircraft with a different fuselage velocity. | [Wing motion and the analytic trial](Imu/Wing.lean) |
 | Differentiating the antenna position gives $h$ under the stated angular-rate assumption.  The observation matrix gives its derivative with respect to the state errors. | [Rigid-body motion](Imu/Geometry.lean) and [observation matrix](Imu/ObservationModel.lean) |
 | Passing both covariance checks implies positive definiteness of $P$ and $V$.  Each valid interval bounds its entry of $e$, $H$, $C$, or $S$. | [Positive pivots](Imu/PositiveProof.lean) and [observation bounds](Imu/ObservationProof.lean) |
 | Three elimination steps give the Kalman correction and the Joseph form of the covariance.  When both input covariances pass the checks, the exact posterior covariance is positive definite. | [Elimination](Imu/Elimination.lean), [update](Imu/Update.lean), and [posterior covariance](Imu/Posterior.lean) |
@@ -105,6 +106,7 @@ Node.js runs the replay and the WebAssembly comparisons.  The tests use Python 3
 python3 -B checks/run.py
 python3 -B checks/replay.py
 python3 -B checks/review.py
+python3 -B checks/wing.py
 ```
 
 The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.

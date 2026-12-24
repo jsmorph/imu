@@ -7,6 +7,7 @@ from reference import (add, check_posterior, inverse3, joseph, matrix, mul, obse
                        reference, transpose)
 from replay import replay
 from run import diagonal, encode, parse, recorded_turn, run, turn, value, verify
+from wing import inertial, station
 
 
 def compute(args, threshold=16.266):
@@ -23,20 +24,20 @@ def observe(args, verdict, threshold=16.266):
 
 def wing():
     _, rotation, _, bias, _, _, prior, noise = turn()
-    rate = math.pi / 12
-    velocity = [50, 0, 0]
+    gyro, _ = inertial(2)
+    _, velocity = station(2, 0, 0)
     print("station_m case measured_down_mps distance_squared corrected_down_mps")
     for y in (-4, 4):
         for name, offset, extra, verdict in [
             ("fixed", y, 0, 1), ("omitted", 0, 0, 2), ("reversed", -y, 0, 2),
             ("moving", y, .25, 1)
         ]:
-            down = round(1000 * (rate * y + extra)) / 1000
-            args = [velocity, rotation, [rate, 0, 0], bias, [0, offset, 0],
-                    [50, 0, down], prior, noise]
+            _, antenna = station(2, y, extra)
+            measured = [round(1000*x)/1000 for x in antenna]
+            args = [velocity, rotation, gyro, bias, [0, offset, 0], measured, prior, noise]
             lo, hi, lower, upper = observe(args, verdict)
             corrected = f"{(lower[17] + upper[17]) / 2:.7f}" if lower else "withheld"
-            print(y, name, down, f"{(lo + hi) / 2:.8g}", corrected)
+            print(y, name, measured[2], f"{(lo + hi) / 2:.8g}", corrected)
 
 
 def covariance_bound(args, lower, upper):

@@ -2,7 +2,7 @@
 
 The [navigation system](system.md) can be tested with synthetic input at every port.  A flight model supplies motion, the instrument models turn motion into timestamped bytes, and a recorder model delivers those bytes to replay.  A separate evaluation compares the estimated motion and uncertainty against the known trajectory.  Predicting error on a particular aircraft also requires measurements of that installation.
 
-The [wing test](review.md#motion-at-a-wing-station) runs now with `python3 -B checks/review.py`.  It exercises the compiled update at a single instant.  The flight generator, device models, and recursive replay below are proposed work.  The repository has no flight simulator dependency.
+The [wing test](review.md#motion-at-a-wing-station) uses an [analytic trajectory](checks/wing.py) with [proofs of the reference equations](Imu/Wing.lean).  It exercises the compiled update at a single instant.  The flight generator, device models, and recursive replay below are proposed work.  The repository has no flight simulator dependency.
 
 ## Flight reference
 
@@ -98,6 +98,17 @@ The transport model schedules serial bytes, bus transfers, interrupts, and write
 ### First recursive comparison
 
 In the first analytic trial the fuselage starts with prescribed alignment, moves north at 50 m/s, and rolls about its forward axis.  With time in seconds, the roll angle is $\phi(t)=(\pi/12)\sin(t-2)$ radians.  At $t=2$ s it crosses level at 15°/s, reproducing the [wing test](review.md#motion-at-a-wing-station) in a flat, nonrotating frame.  The trajectory specifies motion directly and imposes no aerodynamic trim condition.
+
+At a lateral station $y$, the test uses a body-down displacement $z(t)=(u/5)\sin(5(t-2))$ m with peak speed $u$ in m/s.  The two trials set $u$ to 0 and 0.25.  At 2 s the displacement vanishes in both trials, but the down velocities differ by 0.25 m/s.  The angular frequency of 5 rad/s defines a repeatable disturbance.  Estimating the response of a wing at that frequency requires separate evidence.
+
+The [Lean calculation](Imu/Wing.lean) differentiates the antenna position for any differentiable displacement and specializes the result to this trial.  The [numerical check](checks/wing.py) samples the first four seconds at 200 Hz, with lateral stations at ±1 and ±4 m.  A central difference with a 10 µs step on each side differed from the generated velocity by at most $1.7\times10^{-9}$ m/s on the test machine.  This comparison checks the Python calculation of the reference motion.
+
+```sh
+python3 -B checks/wing.py
+python3 -B checks/review.py
+```
+
+The following tests require recursive replay.  The prescribed motion provides independent position, velocity, attitude, and inertial inputs.  The test clock has exact microsecond labels so that the comparisons isolate the event order.
 
 | Trial event | Expected result |
 |---|---|

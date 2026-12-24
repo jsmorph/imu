@@ -119,3 +119,11 @@ The [recorded turns](review.md#reuse-of-a-covariance) show that an upper bound a
 - [x] Check the full matrix identity, including the off-diagonal entries.
 - [ ] Prove the row bound and the gain identity in Lean.
 - [ ] Connect the bounds to a state used by a later prediction.
+
+### Analytic wing motion
+
+The [reference model](Imu/Wing.lean) gives the gyro and specific force for the [roll trial](simulation.md#first-recursive-comparison).  The derivative proof uses the matrix product rule from [the rigid calculation](Imu/Geometry.lean) with a time-dependent displacement.  For a nominal offset $r$, position error $\Delta r$, and local velocity $u$, the measurement coincides with a rigid prediction at a fuselage velocity shifted by $R(\omega\times\Delta r+u)$.  This ambiguity applies to a single velocity observation.  Additional observations or a prior on the wing motion can change the inference.
+
+- [x] Check the derivative of the analytic roll, rotation direction, and specific force in the flat model.
+- [x] Compare generated velocities with position differences and rerun the compiled update.
+- [ ] Test the accepted correction and the next prediction against an independent trajectory.
