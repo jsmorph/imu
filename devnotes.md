@@ -18,3 +18,9 @@ The project pins [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc
 The first exaspec request specified the two coordinate frames, the antenna offset, and the direction of the rotation.  It asked for the signs of the observation derivatives and a clockwise turn about a stationary point.  The [proofs](Imu/Geometry.lean) derive the velocity from the position of a point on a rigid body and exhibit a family of yaw rotations that satisfies the angular-rate assumption.
 
 Write `[w]× x = w × x`.  A small body rotation changes the attitude on the right, so the attitude block is `−R [(ω − b) × r]×`.  The bias block is `R [r]×` because subtracting a change to the bias reverses the order in the cross product.  The derivative theorem applies to any differentiable attitude curve with that tangent.  The separate expansion for `R (I + [δθ]×)` gives the mixed term for this first-order approximation.
+
+### Fifteen error coordinates
+
+The update uses position, velocity, right-local attitude, gyro bias, and accelerometer bias, in that order.  Each block has three coordinates.  The [observation matrix](Imu/ObservationModel.lean) maps an arbitrary error vector to the derivative proved in the geometry module.  The position and accelerometer bias columns vanish, but the cross-covariance `P Hᵀ` can give those coordinates nonzero corrections.
+
+The [numerical observation](Imu/Observation.lean) forms the innovation and both covariance products with outward rounding.  A distance bound computed from rounded point inputs would omit the error in those operations.  The second exaspec request asks for a proof that three symmetric elimination steps on the joint covariance compute the distance, the correction, and the pre-reset covariance of the linearized model.  A subsequent predictor will need to inject the correction into the nominal state and transform the covariance into the new attitude coordinates.
