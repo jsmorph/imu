@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import struct
+import sys
 import subprocess
 from fractions import Fraction
 
@@ -44,6 +45,8 @@ def cases():
     b = [[2, -1, 3], [0, 0, 1, 1, 0, 0, 0, 1, 0], [.26, -.3, .1], [.01, 0, -.05],
          [-.6, .08, -.15], [2.1, -1.18, 3.04], dense(15), dense(3)]
     yield "dense prior and noise", b, 16.266, (0, 1)
+    rotation = [x/63 for x in [53, -26, 22, 2, 43, 46, -34, -38, 37]]
+    yield "tilted body", [b[0], rotation, *b[2:]], 16.266, (0, 1)
     yield "correlated zero offset", b[:4] + [[0]*3] + b[5:], 16.266, (0, 1)
 
     c = a[:4] + [[0]*3, [1, 0, 0], diagonal([.5]*15), diagonal([.5]*3)]
@@ -64,7 +67,11 @@ def cases():
     yield "invalid observation", a[:5] + [[math.nan, 0, 0]] + a[6:], 16.266, (1, 0)
     yield "infinite prior", a[:6] + [[math.inf] + a[6][1:], a[7]], 16.266, (2, 0)
     yield "invalid threshold", a, -1, (1, 0)
+    yield "infinite threshold", a, math.inf, (1, 0)
+    yield "NaN threshold", a, math.nan, (1, 0)
     yield "arithmetic overflow", a[:2] + [[0, 0, 1e308], a[3], [2, 0, 0]] + a[5:], 16.266, (4, 0)
+    limit = [sys.float_info.max, *a[6][1:]]
+    yield "posterior interval overflow", a[:6] + [limit, a[7]], 16.266, (5, 0)
 
 
 def encode(inputs, threshold):
@@ -84,11 +91,13 @@ def parse(lines):
     return tuple(map(int, lines[:4])) + tuple(json.loads(s) for s in lines[4:])
 
 
-def check_bounds(lower, upper, exact):
+def check_bounds(lower, upper, exact, scale_squared=None):
     a, b = Fraction(value(lower)), Fraction(value(upper))
     if not a <= exact <= b:
         raise AssertionError(f"{float(exact)} outside [{float(a)}, {float(b)}]")
-    if b - a > Fraction(1, 10**10) * (1 + abs(exact)):
+    if scale_squared is None:
+        scale_squared = (1 + abs(exact))**2
+    if (b - a)**2 * 10**26 > scale_squared:
         raise AssertionError(f"Wide interval [{float(a)}, {float(b)}]")
 
 
@@ -108,7 +117,11 @@ def verify(args, threshold, result, expected):
     if verdict == 1:
         for i, (a, b, x) in enumerate(zip(lower, upper, estimates, strict=True)):
             try:
-                check_bounds(a, b, x)
+                scale = None
+                if i >= 18:
+                    row, col = divmod(i - 18, 15)
+                    scale = Fraction(args[6][16*row]) * Fraction(args[6][16*col])
+                check_bounds(a, b, x, scale)
             except AssertionError as err:
                 raise AssertionError(f"Output {i}: {err}") from err
         for endpoint in [lower, upper]:

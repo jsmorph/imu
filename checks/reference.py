@@ -64,6 +64,17 @@ def minus(a, b):
     return [x-y for x, y in zip(a, b, strict=True)]
 
 
+def check_posterior(cov):
+    if cov != transpose(cov):
+        raise ArithmeticError("Asymmetric Joseph covariance")
+    while cov:
+        pivot = cov[0][0]
+        if pivot <= 0:
+            raise ArithmeticError("Nonpositive pivot in the exact Joseph covariance")
+        cov = [[x - row[0]*y/pivot for x, y in zip(row[1:], cov[0][1:], strict=True)]
+               for row in cov[1:]]
+
+
 def reference(args):
     """Return the exact distance, correction, velocity and Joseph covariance."""
     v, rot, gyro, bias, arm, z, prior, noise = ([Q(x) for x in a] for a in args)
@@ -77,6 +88,5 @@ def reference(args):
         columns.append([x+y for x, y in zip(dv, mv(rot, motion), strict=True)])
     q, d, cov = update(matrix(prior, 15), transpose(columns), matrix(noise, 3), residual)
     velocity = [x+y for x, y in zip(v, d[3:6], strict=True)]
-    if cov != transpose(cov):
-        raise ArithmeticError("Asymmetric Joseph covariance")
+    check_posterior(cov)
     return q, d + velocity + [x for row in cov for x in row]
