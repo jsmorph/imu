@@ -1,42 +1,114 @@
 # Inertial navigation with LeanExe
 
-This project uses [exaspec](https://exaspec.com) to build a navigation estimator for a rigid body carrying two inertial measurement units (IMUs), two GNSS receivers, and two magnetometers.  The first program updates an existing prediction with one three-axis GNSS velocity observation.  It reports the velocity of a fixed point on the body, allowing the two antennas to occupy different positions.
+The [velocity update](Imu/Velocity.lean) implements the measurement step of an error-state extended Kalman filter.  It uses the three velocity components from one global navigation satellite system (GNSS) receiver to update a prediction.  On acceptance it returns bounds on all 15 error corrections, the corrected velocity of a reference point on the body, and the full covariance before the attitude reset.
 
-## A stationary turn
+The [proposed instrument](hardware.md) carries two inertial measurement units (IMUs), two GNSS receivers, and two magnetometers.  Both antennas move with the body, but each measures the velocity at its own location.  The [replay](replay.mjs) selects one receiver per epoch and starts each update from a recorded prediction.  A recursive filter still needs to apply the corrections to the nominal state, change the attitude error coordinates, and predict the next state from IMU samples.
 
-An antenna 0.60 m forward of a stationary pivot moves 0.94 m/s to the right at a clockwise yaw rate of 90°/s.  With the body level and pointing north, a receiver on that antenna should measure about 0.94 m/s east.  Comparing that reading with zero can cause the filter to reject a valid measurement.
+## Stationary turn
 
-The [packet replay](replay.mjs) runs the [WebAssembly program](dist/velocity.wasm) with Node.js.  The [example](examples/turn.json) contains synthetic receiver packets from two antennas.  The first velocity packet arrives 220 ms after measurement, 20 ms past the next prediction epoch.  The replay uses the measurement epoch to find the corresponding prediction.
+The [example recording](examples/turn.json) simulates a clockwise turn at 90°/s about a stationary point.  At the first epoch the body is level and points north.  Antenna A sits 0.60 m forward and 0.08 m to the right of the pivot, so it moves about 0.94 m/s east and 0.13 m/s south.  Its velocity packet arrives 220 ms after the measurement, 20 ms after the next prediction epoch.
+
+The first command runs the distributed [WebAssembly program](dist/velocity.wasm) with Node.js.  The second repeats the same packets with both antenna offsets set to zero.  Each run compares the squared Mahalanobis distance of the measurement from its prediction with a threshold of 16.266.
 
 ```sh
 node replay.mjs examples/turn.json
 python3 -B checks/fixture.py --omit-offset | node replay.mjs -
 ```
 
-The first command accepts both observations.  The second uses the same packets and sets both antenna offsets to zero.  The squared Mahalanobis distances then exceed 31, above the test threshold of 16.266.  Both observations are rejected, and neither result contains estimates.
+| Receiver | Measured north, east, down (m/s) | Distance squared with recorded offset | Distance squared with zero offset |
+|---|---|---:|---:|
+| A | −0.126, 0.942, 0 | 0.00001137, accepted | 31.406, rejected |
+| B | 0.172, −0.935, 0 | 0.00000349, accepted | 31.476, rejected |
 
-## Measurement and result
+With receiver A, the estimated east velocity of the pivot changes from zero to about −0.000366 m/s.  Under the assumed noise model, the standard deviation of that estimate falls from 0.150 to 0.0707 m/s.  That standard deviation measures uncertainty about the motion.  The interval that bounds the numerical calculation for the same velocity is less than $2 \times 10^{-15}$ m/s wide.
 
-The predicted antenna velocity is `v + R ((g − b) × r)`.  The vector `r` runs from the reference point to the antenna in body coordinates.  The rotation `R` maps body axes (forward, right, down) to navigation axes (north, east, down).  The model treats the bias-corrected gyro rate `g − b` as the rate relative to the navigation frame.  For raw gyros this approximation omits Earth and transport rates.
+## Measurement algorithm
 
-The [velocity function](Imu/Velocity.lean) checks the inputs and compares the squared distance with the supplied threshold.  Acceptance returns lower and upper bounds on the correction for all 15 error coordinates, the corrected velocity, and the full covariance before the attitude reset.  All other outcomes leave the prediction with the caller and return empty estimate arrays.  The [interface](interface.md) defines the units, array layout, status codes, and time assumptions.
+### Observation time and receiver
 
-## Proofs and tests
+The [matcher](host/replay.mjs) pairs a u-blox NAV-PVT velocity with a NAV-COV velocity covariance by receiver, restart counter, GPS week, and millisecond of the week.  It looks up the selected receiver's offset and uses the prediction at the measurement time.  Arrival time determines whether each packet falls within the trial delay limit of 250 ms.  Missing or duplicate records, conflicting offsets, invalid fixes, and inconsistent clocks withhold the update.  The [interface](interface.md#receiver-replay) specifies the checks and the metadata the recorder supplies.
 
-The [geometry proofs](Imu/Geometry.lean) derive antenna velocity from position and establish the signs of the derivatives.  The [correction proof](Imu/CorrectionProof.lean) connects interval arithmetic on binary64 inputs to the exact linearized update and the Joseph covariance formula.  The [posterior proof](Imu/Posterior.lean) establishes that the exact pre-reset covariance is positive definite.  The [compiled program theorem](Imu/Master.lean) identifies the output with the Lean result for a call from a ready store with valid argument representations and space for 57,280 more bytes.  The [file proof](checks/File.lean) checks the distributed WebAssembly bytes against that module.
+### Antenna motion
 
-The tests require Python 3.10 or later.  They use exact fractions to check the distance and every returned interval.  The numerical turn case uses the forward antenna before velocity quantization, with diagonal measurement noise.  Its distance interval lies within `[0, 2.90e-29]`.  Omitting that antenna offset gives 31.2822.
+The reference point has position $p$ and velocity $v$.  The vector $r$ runs from that point to the antenna in body axes.  The rotation $R$ takes body coordinates (forward, right, down) to navigation coordinates (north, east, down).  The model uses the gyro reading $g$ minus bias $b$ for the body's angular rate relative to the navigation frame.  With raw gyros this approximation omits Earth and transport rates.
+
+Differentiating the antenna position $p+Rr$ gives its predicted velocity $h$.  The cross product $w$ gives the antenna's velocity relative to the reference point in body axes.  The innovation $e$ is the difference between the measured velocity $z$ and the prediction.
+
+```math
+w=(g-b)\times r,\qquad h=v+Rw,\qquad e=z-h.
+```
+
+The error vector contains three components each for position, velocity, attitude, gyro bias, and accelerometer bias, in that order.  The notation $[a]_\times$ denotes the matrix for which $[a]_\times x=a\times x$.  For a small rotation expressed in body axes, the first-order change in $R$ is $R[\delta\theta]_\times$.  The observation matrix $H$ is the derivative of $h$ in these coordinates.
+
+```math
+H=\begin{bmatrix}0 & I & -R[w]_\times & R[r]_\times & 0\end{bmatrix}.
+```
+
+### Kalman correction and covariance
+
+The prior belief consists of a nominal state and a covariance $P$ for its errors.  The replay takes the velocity block of NAV-COV as the noise covariance $V$ and assumes zero correlation between prior error and measurement noise.  The cross-covariance $C$ and innovation covariance $S$ determine the Kalman gain $K$.
+
+```math
+C=PH^\top,\qquad S=HC+V,\qquad KS=C.
+```
+
+The correction is $\delta\hat x=Ke$.  The program adds its velocity components to $v$.  Position and accelerometer bias can change through correlations in $P$ even though their columns in $H$ vanish.  With $A=I-KH$, the posterior covariance before the attitude reset equals the Joseph form on the right.
+
+```math
+P^+=P-KC^\top=APA^\top+KVK^\top.
+```
+
+The [solver](Imu/Solve.lean) uses symmetric elimination to compute the correction, covariance, and squared distance $q=e^\top S^{-1}e$ together.  It forms an 18 × 18 joint covariance matrix and a right-hand side.  The three leading coordinates correspond to the velocity measurement.
+
+```math
+\begin{bmatrix}S&C^\top\\ C&P\end{bmatrix}
+\qquad
+\begin{bmatrix}-e\\0\end{bmatrix}
+```
+
+Each of three elimination steps adds the square of the current right-hand-side entry divided by its pivot to a running sum.  The sum gives $q$, the remaining right-hand side gives the correction, and the remaining matrix gives $P^+$.  From the [observation calculation](Imu/Observation.lean) through the [result](Imu/Readout.lean), the program rounds binary64 interval endpoints outward to bound arithmetic error.
+
+### Acceptance rule
+
+The [input checks](Imu/Input.lean) require the specified array sizes, finite values, and a finite nonnegative threshold.  The [covariance check](Imu/Positive.lean) requires finite symmetric inputs and a strictly positive lower bound on every elimination pivot of both $P$ and $V$.  A singular prior fails this test.  Rounding can also leave a small positive pivot unresolved.
+
+| Distance interval $[L,U]$ and threshold $t$ | Result |
+|---|---|
+| $U\le t$ | Accept if all 243 output intervals are valid. |
+| $t<L$ | Reject the observation as an outlier. |
+| $L\le t<U$ | Withhold the update because the comparison is inconclusive. |
+
+Every outcome except acceptance returns empty estimate arrays.  The caller keeps the prediction and receives the reason.  The [result layout](interface.md#outcomes) gives the indices and status codes.
+
+## Verification
+
+We used [exaspec](https://exaspec.com) to derive the observation matrix, prove the elimination and covariance results, and check the host calls.  We used [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34) to compile the [Lean implementation](Imu/Compiled.lean) and prove properties of the generated programs.  The numerical theorems concern the exact linearized update on the real values represented by the binary64 inputs.
+
+| Claim | Lean proof |
+|---|---|
+| Differentiating the antenna position gives $h$ under the stated angular-rate assumption.  The observation matrix gives its derivative with respect to the state errors. | [Rigid-body motion](Imu/Geometry.lean) and [observation matrix](Imu/ObservationModel.lean) |
+| Passing both covariance checks implies positive definiteness of $P$ and $V$.  Each valid interval bounds its entry of $e$, $H$, $C$, or $S$. | [Positive pivots](Imu/PositiveProof.lean) and [observation bounds](Imu/ObservationProof.lean) |
+| Three elimination steps give the Kalman correction and the Joseph form of the covariance.  The exact posterior covariance is positive definite. | [Elimination](Imu/Elimination.lean), [update](Imu/Update.lean), and [posterior covariance](Imu/Posterior.lean) |
+| On acceptance, $q\le t$ and all 243 intervals contain the corresponding exact values.  Rejection as an outlier implies $q>t$.  Every withheld update has empty estimate arrays. | [Correction](Imu/CorrectionProof.lean), [readout](Imu/ReadoutProof.lean), and [velocity result](Imu/VelocityProof.lean) |
+| The distributed WebAssembly file decodes to the proved module.  Starting from a fresh instance, the modeled allocations, writes, and velocity call give the Lean result without a trap. | [File check](checks/File.lean), [argument placement](Imu/Host.lean), and [compiled call](Imu/Master.lean) |
+| In LeanExe's model of Clight, the translated program admits an execution from initial memory through initialization, eight allocations with intervening stores, and one velocity call.  The result matches Lean, the heap top is at most 63,888 bytes, and memory occupies one 65,536-byte page. | [Word and byte stores](Imu/NativeMemory.lean) and [native call](Imu/Native.lean) |
+
+The execution proofs cover one call from a fresh store with eight arrays totaling at most 258 elements.  Tests cover the JavaScript and C hosts, result copying and release, and the linked images.  The [development notes](devnotes.md) describe the exaspec requests and the limits of each proof.  The [interface](interface.md) explains why a rounded covariance requires a separate check of positive definiteness.
+
+### Reproduction
+
+Node.js runs the replay and the WebAssembly comparisons.  The tests use Python 3.10 or later.  The [reference calculation](checks/reference.py) uses exact fractions, a three-by-three inverse by cofactors, and the Joseph formula to check the distance and every estimate.  The [replay tests](checks/replay.py) cover the delayed observation, week rollover, conflicting receiver records, and damaged packets.
 
 ```sh
 python3 -B checks/run.py
 python3 -B checks/replay.py
 ```
 
-A source build requires Git, Make, [Elan](https://github.com/leanprover/elan), Node.js, and Python.  Lake uses the pinned revisions in the [dependency manifest](lake-manifest.json).  The first command fetches the mathlib cache.
+The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.
 
 ```sh
 lake exe cache get
 make test
 ```
 
-The test audits the axioms used by the project, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The [development notes](devnotes.md) describe the exaspec requests and the optional CompCert tests.  The velocity program matched WebAssembly bit for bit on AArch64 and on an emulated Cortex-M7 for the [test cases](checks/run.py).  The [hardware and measurement plan](hardware.md) covers acquisition, timing, and field tests.  Prediction, attitude reset, sensor selection, and physical measurements remain separate stages.
+The [CompCert tests](devnotes.md#native-test) matched WebAssembly bit for bit on AArch64 and an emulated Cortex-M7 for the [test inputs](checks/run.py).  The commands are `make native-test` and `make cortex-test` with the corresponding toolchains.  The [hardware plan](hardware.md) records the linked NUCLEO-F767ZI image sizes and the outstanding board tests.  Field measurements are needed to check the noise model, including gyro noise, timing error, and antenna survey uncertainty.
