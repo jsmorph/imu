@@ -43,15 +43,9 @@ def inverse3(s):
     return [[v / det for v in row] for row in transpose(cols)]
 
 
-def update(p, h, noise, residual):
-    c = mul(p, transpose(h))
-    s = add(mul(h, c), noise)
-    inv = inverse3(s)
-    k = mul(c, inv)
-    delta = mv(k, residual)
+def joseph(p, h, noise, k):
     a = add(identity(len(p)), mul(k, h), -1)
-    posterior = add(mul(mul(a, p), transpose(a)), mul(mul(k, noise), transpose(k)))
-    return dot(residual, mv(inv, residual)), delta, posterior
+    return add(mul(mul(a, p), transpose(a)), mul(mul(k, noise), transpose(k)))
 
 
 def matrix(data, n):
@@ -75,8 +69,7 @@ def check_posterior(cov):
                for row in cov[1:]]
 
 
-def reference(args):
-    """Return the exact distance, correction, velocity and Joseph covariance."""
+def observation(args):
     v, rot, gyro, bias, arm, z, prior, noise = ([Q(x) for x in a] for a in args)
     rot = matrix(rot, 3)
     w = cross(minus(gyro, bias), arm)
@@ -86,7 +79,18 @@ def reference(args):
         dv, angle, db = direction[3:6], direction[6:9], direction[9:12]
         motion = minus(cross(angle, w), cross(db, arm))
         columns.append([x+y for x, y in zip(dv, mv(rot, motion), strict=True)])
-    q, d, cov = update(matrix(prior, 15), transpose(columns), matrix(noise, 3), residual)
+    return v, matrix(prior, 15), transpose(columns), matrix(noise, 3), residual
+
+
+def reference(args):
+    """Return the exact distance, correction, velocity and Joseph covariance."""
+    v, p, h, noise, residual = observation(args)
+    c = mul(p, transpose(h))
+    inv = inverse3(add(mul(h, c), noise))
+    k = mul(c, inv)
+    q = dot(residual, mv(inv, residual))
+    d = mv(k, residual)
+    cov = joseph(p, h, noise, k)
     velocity = [x+y for x, y in zip(v, d[3:6], strict=True)]
     check_posterior(cov)
     return q, d + velocity + [x for row in cov for x in row]

@@ -3,7 +3,8 @@ import math
 from fractions import Fraction
 
 from fixture import turn_recording
-from reference import add, check_posterior, matrix, reference
+from reference import (add, check_posterior, inverse3, joseph, matrix, mul, observation,
+                       reference, transpose)
 from replay import replay
 from run import diagonal, encode, parse, recorded_turn, run, turn, value, verify
 
@@ -58,11 +59,34 @@ def covariance_bound(args, lower, upper):
     return bound, excess
 
 
+def gain_comparison(args):
+    _, p, h, noise, _ = observation(args)
+    c = mul(p, transpose(h))
+    s = add(mul(h, c), noise)
+    check_posterior(s)
+    k = mul(c, inverse3(s))
+    rounded = [[Fraction(float(x)) for x in row] for row in k]
+    optimum = add(p, mul(k, transpose(c)), -1)
+    candidate = joseph(p, h, noise, rounded)
+    error = add(rounded, k, -1)
+    excess = add(candidate, optimum, -1)
+    if excess != mul(mul(error, s), transpose(error)):
+        raise AssertionError("Rounded gain violates the covariance identity")
+
+    growth = max(excess[i][i] / optimum[i][i] for i in range(len(p)))
+    stored, axis = min((Fraction(float(candidate[i][i])) / optimum[i][i] - 1, i)
+                       for i in range(len(p)))
+    return float(growth), float(stored), axis
+
+
 def rounding():
     for name, _, args, threshold in recorded_turn(turn_recording()):
         _, _, lower, upper = observe(args, 1, threshold)
         _, excess = covariance_bound(args, lower, upper)
         print("Recorded turn", name, "maximum relative variance increase", float(excess))
+        growth, change, axis = gain_comparison(args)
+        print("Rounded gain maximum relative increase", growth,
+              "after storage minimum relative change", change, "at coordinate", axis)
 
     zero = [0, 0, 0]
     noise = 2**-56

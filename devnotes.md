@@ -111,3 +111,11 @@ The [storage experiment](review.md#reuse-of-a-covariance) reproduced the negativ
 - [x] Compare the scaled row bound against the exact posterior using rational arithmetic.
 - [x] Compare both candidate priors on a second independent observation with zero correction.
 - [ ] Derive and test a bound for a general rounded gain, including evaluation of the Joseph covariance.
+
+### Rounding the gain and the result
+
+The [recorded turns](review.md#reuse-of-a-covariance) show that an upper bound at the rounded gain can fail after storing the covariance.  The [test](checks/review.py) checks the excess identity at the rounded gain against an independent expression for the optimal covariance.  Keeping the intermediate products exact isolates the effect of the last conversion to binary64.  The largest relative decrease came from east velocity in turn B.
+
+- [x] Check the full matrix identity, including the off-diagonal entries.
+- [ ] Prove the row bound and the gain identity in Lean.
+- [ ] Connect the bounds to a state used by a later prediction.

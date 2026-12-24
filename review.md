@@ -29,6 +29,15 @@ The [scaled row bound](system.md#correction-and-reset) uses the enclosing interv
 
 For this stress case the three measurements separate into scalar problems.  The exact gain $1/(1+2^{-56})$ rounds to $k=1$ in binary64.  The Joseph variance $(1-k)^2+k^2\,2^{-56}$ then equals $2^{-56}$, a relative increase of $2^{-56}$ over the optimum.  The [test](checks/review.py) supplied each bound in turn as the prior for a second, independent zero-innovation observation.  The compiled program accepted both priors.  The corrections vanish in this example, so it isolates covariance storage from attitude reset and propagation.
 
+For the recorded turns, rounding the gain and rounding the covariance have different effects.  The test rounds each exact gain entry to binary64, evaluates the Joseph formula with exact fractions, and checks the [excess covariance identity](system.md#correction-and-reset) entry by entry.  It then rounds each final variance to the nearest binary64 value.  All changes in the table are relative to the corresponding exact variance at the optimal gain.
+
+| Recorded turn | Largest increase from rounding the gain | Smallest signed change after storing the variance | Affected coordinate |
+|---|---:|---:|---|
+| A | $1.64\times10^{-32}$ | $-8.08\times10^{-17}$ | Gyro bias, body X |
+| B | $8.22\times10^{-33}$ | $-8.32\times10^{-17}$ | East velocity |
+
+A negative change on the diagonal disproves an upper bound on the covariance in that coordinate direction.  The change in these examples is below one part in $10^{16}$.  A proof of the bound needs to cover the arithmetic used to store the matrix, even with an accurate gain.
+
 ## Replay assumptions
 
 The [matcher](host/replay.mjs) uses all records in the file to decide which observations qualify.  The [recording format](interface.md#receiver-replay) assigns responsibility for the clock mapping and mounting geometry to the producer.  The review changed the example recording in three separate runs.
