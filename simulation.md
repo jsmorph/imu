@@ -24,11 +24,11 @@ The flight generator exports time, Earth-fixed position and velocity, body attit
 
 JSBSim's [propagation code](https://github.com/JSBSim-Team/jsbsim/blob/eee3eb08cc2a7d7e0974cdbfcffc98257a457564/src/models/FGPropagate.cpp) distinguishes Earth-relative `p,q,r` from inertial `pi,qi,ri`.  The rate gyro measures the latter.  GNSS velocity uses motion relative to Earth.  The adapter converts feet to meters, checks rotation direction with three basis vectors, and compares the derivative of each antenna's Earth-fixed position with its generated velocity.  Checking [accelerometer output](https://github.com/JSBSim-Team/jsbsim/blob/eee3eb08cc2a7d7e0974cdbfcffc98257a457564/src/models/flight_control/FGAccelerometer.cpp) at rest catches a gravity sign error or a second subtraction of gravity.
 
-In the flat, still-air comparison, 50 m/s at 30° bank gives a level coordinated turn of radius $V^2/(g\tan\phi)\approx442$ m and rate $g\tan\phi/V\approx6.49$°/s.  The load factor is $1/\cos\phi\approx1.155$.  Adding steady wind changes ground velocity and track.  It preserves air-relative speed and heading history in this test.  An estimate that treats course as heading or sustained load as vertical fails this comparison.
+In the flat, still-air comparison, a speed $V$ of 50 m/s at bank angle $\phi=30$° gives a level coordinated turn of radius $V^2/(g\tan\phi)\approx442$ m and rate $g\tan\phi/V\approx6.49$°/s.  The load factor is $1/\cos\phi\approx1.155$.  Adding steady wind changes ground velocity and track.  It preserves air-relative speed and heading history in this test.  An estimate that treats course as heading or sustained load as vertical fails this comparison.
 
 ## Wing motion and placement
 
-The simulator assigns each sensor location, or station, a nominal position, a displacement, and a local rotation relative to the fuselage.  Let $r(t)$ be the full body-coordinate displacement from the reference point and $\omega$ the body rate relative to Earth.  Differentiating the offset $Rr$ in the fixed navigation axes gives the station's relative velocity and acceleration.
+The simulator assigns each sensor location, or station, a nominal position, a displacement, and a local rotation relative to the fuselage.  Let $r(t)$ be the full body-coordinate displacement from the reference point and $\omega$ the body rate relative to Earth.  The rotation $R$ maps body vectors to the [fixed navigation axes](system.md#frames-and-prediction).  Differentiating $Rr$ in those axes gives the station's relative velocity and acceleration.
 
 ```math
 \begin{aligned}

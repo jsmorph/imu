@@ -3,18 +3,19 @@ import math
 from fractions import Fraction
 
 from fixture import turn_recording
+from reference import add, check_posterior, matrix, reference
 from replay import replay
-from run import diagonal, encode, parse, run, turn, value, verify
+from run import diagonal, encode, parse, recorded_turn, run, turn, value, verify
 
 
-def compute(args):
-    data = "|".join(encode(args, 16.266)) + "\n"
+def compute(args, threshold=16.266):
+    data = "|".join(encode(args, threshold)) + "\n"
     return parse(run(["node", "checks/wasm.mjs", "dist/velocity.wasm"], data))
 
 
-def observe(args, verdict):
-    result = compute(args)
-    verify(args, 16.266, result, (0, verdict))
+def observe(args, verdict, threshold=16.266):
+    result = compute(args, threshold)
+    verify(args, threshold, result, (0, verdict))
     _, _, lo, hi, lower, upper = result
     return value(lo), value(hi), list(map(value, lower)), list(map(value, upper))
 
@@ -37,10 +38,36 @@ def wing():
             print(y, name, down, f"{(lo + hi) / 2:.8g}", corrected)
 
 
+def covariance_bound(args, lower, upper):
+    pairs = list(zip(map(Fraction, lower[18:]), map(Fraction, upper[18:]), strict=True))
+    midpoint = [float((a+b)/2) for a, b in pairs]
+    radius = [max(m-a, b-m) for (a, b), m in zip(pairs, map(Fraction, midpoint), strict=True)]
+    scale = [Fraction(math.sqrt(x)) for x in args[6][::16]]
+    bound = midpoint.copy()
+    for i in range(15):
+        row = sum(radius[15*i+j] * scale[i] / scale[j] for j in range(15))
+        total = Fraction(midpoint[16*i]) + row
+        nearest = float(total)
+        bound[16*i] = nearest if nearest >= total else math.nextafter(nearest, math.inf)
+
+    _, output = reference(args)
+    exact = matrix(output[18:], 15)
+    difference = add(matrix(list(map(Fraction, bound)), 15), exact, -1)
+    check_posterior(difference)
+    excess = max(difference[i][i]/exact[i][i] for i in range(15))
+    return bound, excess
+
+
 def rounding():
+    for name, _, args, threshold in recorded_turn(turn_recording()):
+        _, _, lower, upper = observe(args, 1, threshold)
+        _, excess = covariance_bound(args, lower, upper)
+        print("Recorded turn", name, "maximum relative variance increase", float(excess))
+
     zero = [0, 0, 0]
+    noise = 2**-56
     args = [zero, diagonal([1]*3), zero, zero, zero, zero,
-            diagonal([1]*15), diagonal([2**-56]*3)]
+            diagonal([1]*15), diagonal([noise]*3)]
     _, _, lower, upper = observe(args, 1)
     exact = Fraction(1, 2**56 + 1)
     i = 18 + 15*3 + 3
@@ -48,11 +75,24 @@ def rounding():
         raise AssertionError("Incorrect north variance interval")
     midpoint = [(a + b)/2 for a, b in zip(lower[18:], upper[18:], strict=True)]
     print("North variance", exact, "bounds", lower[i], upper[i], "midpoint", midpoint[i-18])
-    args[6] = midpoint
-    status, verdict, _, _, low, high = compute(args)
+    status, verdict, _, _, low, high = compute(args[:6] + [midpoint, args[7]])
     if midpoint[i-18] <= 0 and (status, verdict, low, high) != (2, 0, [], []):
         raise AssertionError("Reused an invalid covariance")
     print("Next call with midpoint prior returned status", status)
+
+    bound, excess = covariance_bound(args, lower, upper)
+    observe(args[:6] + [bound, args[7]], 1)
+    print("Row bound accepted, north variance", bound[i-18],
+          "maximum relative increase", float(excess))
+
+    gain = Fraction(float(1 / (1 + Fraction(noise))))
+    joseph = (1 - gain)**2 + gain**2 * Fraction(noise)
+    if joseph != noise or joseph < exact:
+        raise AssertionError("Incorrect bound for the rounded gain")
+    tight = diagonal([1]*3 + [float(joseph)]*3 + [1]*9)
+    observe(args[:6] + [tight, args[7]], 1)
+    print("Joseph bound accepted, north variance", float(joseph),
+          "relative increase", float(joseph/exact-1))
 
 
 def metadata():

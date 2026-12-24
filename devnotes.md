@@ -103,3 +103,11 @@ The first proposed [recursive trial](simulation.md#first-recursive-comparison) s
 - [ ] Replay raw simulated records under changes to arrival order and source health.
 
 I used central differences to check the proposed error dynamics, moving antenna, magnetic observation, and [right Jacobian](https://arxiv.org/pdf/1812.01537#page=15).  I also compared the update for correlated observation noise against the conditional covariance computed from the inverse joint covariance.  The sampled comparisons agreed within the numerical tolerances.  These exploratory calculations checked the design equations.  The [Lean proofs](README.md#verification) cover the existing fixed-offset update under their stated assumptions.
+
+### Covariance storage
+
+The [storage experiment](review.md#reuse-of-a-covariance) reproduced the negative midpoint and supplied two candidate bounds to the next WebAssembly call.  The scaled row bound adds little variance to the recorded turns but overstates the extreme case by a factor of about 656.  In that diagonal case the Joseph formula with a rounded gain gives a tighter bound.  The first recursive experiment needs a bound on the added variance as well as a positive-definiteness check.
+
+- [x] Compare the scaled row bound against the exact posterior using rational arithmetic.
+- [x] Compare both candidate priors on a second independent observation with zero correction.
+- [ ] Derive and test a bound for a general rounded gain, including evaluation of the Joseph covariance.

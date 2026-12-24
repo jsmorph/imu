@@ -119,7 +119,7 @@ e=\operatorname{wrap}_{[-\pi,\pi)}(D(b)-D(Tm)),\qquad
 H_\theta=-\frac{[-b_E,\ b_N,\ 0]}{b_N^2+b_E^2}[b]_\times T.
 ```
 
-For a yaw-only correction, the gain has nonzero entries only along local down expressed in the body attitude coordinates.  Specifically, $d=T^\top[0,0,1]^\top$ and $K_\theta'=dd^\top K_\theta$, with all other rows of $K'$ zero.  The covariance calculation uses $K'$ in the Joseph formula.  The shortcut $P-KC^\top$ relies on the optimal gain equation and generally fails after projection.  A common rotation of both fields can preserve magnitude, dip, and agreement.  The simulator checks the resulting heading error against an independent reference.
+For a yaw-only correction, the gain has nonzero entries only along local down expressed in the body attitude coordinates.  For $\ell=T^\top[0,0,1]^\top$, the projected gain has $K_\theta'=\ell\ell^\top K_\theta$, with all other rows of $K'$ zero.  The covariance calculation uses $K'$ in the Joseph formula.  The shortcut $P-KC^\top$ relies on the optimal gain equation and generally fails after projection.  A common rotation of both fields can preserve magnitude, dip, and agreement.  The simulator checks the resulting heading error against an independent reference.
 
 A separate simulated receiver pair can supply the three-dimensional vector between two antennas using carrier phase.  Its predicted value is $R(r_B-r_A)$ with uncertainty in the baseline, including bending.  One vector leaves rotation about that vector unobserved.  A transverse wing baseline during a bank requires the full vector model.  Its horizontal bearing alone does not give aircraft yaw.
 
@@ -139,13 +139,15 @@ P_{\rm reset}=J P^+J^\top .
 
 The reset matrix $J$ has attitude block $J_r$.  Its other diagonal blocks are identities and its off-diagonal blocks vanish.  The implementation needs the limit $J_r(0)=I$, bounds on any series approximation, and a limit on corrections that the linearization can represent.  The reset transforms all cross-covariances.  A failed reset discards the candidate before changing the stored state.
 
-One proposed remedy for the [negative midpoint](review.md#reuse-of-a-covariance) starts with a finite symmetric rounded matrix $M$ and the enclosed exact matrix $P_*$.  For positive scales $s_i$ in the units of each coordinate, the endpoints give symmetric upper bounds $E_{ij}\ge |(P_*-M)_{ij}|/(s_i s_j)$.  The calculation rounds upper bounds and the final diagonal sums upward.
+One proposed remedy for the [negative midpoint](review.md#reuse-of-a-covariance) starts with a finite symmetric rounded matrix $M$ and the enclosed exact matrix $P_\star$.  For positive scales $s_i$ in the units of each coordinate, the endpoints give symmetric upper bounds $E_{ij}\ge |(P_\star-M)_{ij}|/(s_i s_j)$.  The calculation rounds upper bounds and the final diagonal sums upward.
 
 ```math
 B=M+\operatorname{diag}\left(s_i^2\sum_j E_{ij}\right).
 ```
 
-For any vector $x$, bounding each product with $2|s_i x_i s_j x_j|\le s_i^2x_i^2+s_j^2x_j^2$ gives $x^\top(P_*-M)x\le x^\top(B-M)x$.  Thus $B$ dominates $P_*$ as a quadratic form, and is positive definite if $P_*$ is.  The implementation would still check finiteness, positive pivots, and the added variance against a budget.  This argument covers rounding of one covariance.  Mean rounding, a changed linearization point, repeated propagation, and model error need separate analysis.
+For any vector $x$, bounding each product with $2|s_i x_i s_j x_j|\le s_i^2x_i^2+s_j^2x_j^2$ gives $x^\top(P_\star-M)x\le x^\top(B-M)x$.  Thus $B$ dominates $P_\star$ as a quadratic form, and is positive definite if $P_\star$ is.  The implementation would still check finiteness, positive pivots, and the added variance against a budget.  This argument covers rounding of one covariance.  Mean rounding, a changed linearization point, repeated propagation, and model error need separate analysis.
+
+The [stress case](review.md#reuse-of-a-covariance) justifies a second comparison using the Joseph covariance $P(K_0)$ at a representable gain $K_0$.  For the optimal gain $K$ with $KS=C$, expanding the covariance and canceling the linear terms gives $P(K_0)-P(K)=(K_0-K)S(K_0-K)^\top$.  This difference is positive semidefinite for positive definite $S$.  The excess covariance is quadratic in the gain error.  A general implementation still needs a way to obtain the gain, enclose the Joseph calculation, and control the rounding of the stored result.  The current velocity export returns the correction and covariance without the gain.
 
 ### Selection and recovery
 
