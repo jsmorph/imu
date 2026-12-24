@@ -65,15 +65,40 @@ theorem update_pivots {H : Mat 3 15} {P : Mat 15 15} {V : Mat 3 3} (hP : Pᵀ = 
     exact ha i j
   · exact Elimination.schur_joseph H P V hP hu
 
-/-- For a symmetric prior and noise with nonnegative quadratic forms, three positive pivots give a
-pre-reset covariance with a nonnegative quadratic form. -/
+/-- For a symmetric prior and a noise with nonnegative quadratic forms and a positive definite `S`,
+which `update_pivots` and `solve_sound` derive from accepted pivots, the pre-reset covariance has a
+nonnegative quadratic form. -/
 theorem update_nonneg {H : Mat 3 15} {P : Mat 15 15} {V : Mat 3 3} (hP : Pᵀ = P)
-    (hV : Vᵀ = V) (hP0 : ∀ x, 0 ≤ x ⬝ᵥ (P *ᵥ x)) (hV0 : ∀ y, 0 ≤ y ⬝ᵥ (V *ᵥ y))
-    (hp : ∀ k < 3, 0 < elimA (jointOf H P V) k k k) (x : Fin 15 → ℝ) :
-    0 ≤ x ⬝ᵥ ((P - gain (crossCov H P) (innovCov H P V) * (crossCov H P)ᵀ) *ᵥ x) := by
-  have hpd := (Elimination.pivots_update (innovCov_symm hP hV) hP hp 0).1
-  exact Elimination.schur_nonneg H P V hP hP0 hV0
-    (isUnit_iff_ne_zero.mpr hpd.det_pos.ne') x
+    (hP0 : ∀ x, 0 ≤ x ⬝ᵥ (P *ᵥ x)) (hV0 : ∀ y, 0 ≤ y ⬝ᵥ (V *ᵥ y))
+    (hS : (innovCov H P V).PosDef) (x : Fin 15 → ℝ) :
+    0 ≤ x ⬝ᵥ ((P - gain (crossCov H P) (innovCov H P V) * (crossCov H P)ᵀ) *ᵥ x) :=
+  Elimination.schur_nonneg H P V hP hP0 hV0 (isUnit_iff_ne_zero.mpr hS.det_pos.ne') x
+
+/-- The observation matrix of the velocity coordinates 3, 4, and 5 alone, which the GNSS velocity
+observation has for a zero lever arm. -/
+def velocityH : Mat 3 15 := Matrix.of fun l j => if j.val = l.val + 3 then 1 else 0
+
+/-- With `velocityH`, `C` holds the velocity columns of `P`, including their position, attitude,
+and bias rows. -/
+theorem crossCov_velocity (P : Mat 15 15) (i : Fin 15) (l : Fin 3) :
+    crossCov velocityH P i l = P i ⟨l.val + 3, by omega⟩ := by
+  rw [crossCov, Matrix.mul_apply, Finset.sum_eq_single ⟨l.val + 3, by omega⟩]
+  · simp [velocityH]
+  · intro j _ hj
+    have : j.val ≠ l.val + 3 := fun h => hj (Fin.ext h)
+    simp [velocityH, this]
+  · simp
+
+/-- With `velocityH`, `S` is the velocity block of `P` plus `V`. -/
+theorem innovCov_velocity (P : Mat 15 15) (V : Mat 3 3) (a b : Fin 3) :
+    innovCov velocityH P V a b = P ⟨a.val + 3, by omega⟩ ⟨b.val + 3, by omega⟩ + V a b := by
+  rw [innovCov, Matrix.add_apply, Matrix.mul_apply, Finset.sum_eq_single ⟨a.val + 3, by omega⟩]
+  · rw [crossCov_velocity]
+    simp [velocityH]
+  · intro j _ hj
+    have : j.val ≠ a.val + 3 := fun h => hj (Fin.ext h)
+    simp [velocityH, this]
+  · simp
 
 end
 
@@ -206,5 +231,29 @@ theorem solve_sound {s c p e : Array Interval} {S : Mat 3 3} {C : Mat 15 3} {P :
         show ((i.val + 3) * 18 + (j.val + 3)) % 18 = 3 + j.val by omega]
       exact haa i j
     rwa [v] at h
+
+/-- `solve_sound` for an observation with `C = P Hᵀ` and `S = H C + V`, a symmetric prior, and a
+symmetric noise: the accepted elimination gives the conclusions of `solve_sound`, and the
+pre-reset covariance that it encloses is the Joseph form. -/
+theorem solve_observation {s c p e : Array Interval} {H : Mat 3 15} {P : Mat 15 15}
+    {V : Mat 3 3} {ε : Fin 3 → ℝ}
+    (es : ∀ i j : Fin 3, Encloses s[3 * i.val + j.val]! (innovCov H P V i j))
+    (ec : ∀ (i : Fin 15) (j : Fin 3), Encloses c[3 * i.val + j.val]! (crossCov H P i j))
+    (ep : ∀ i j : Fin 15, Encloses p[15 * i.val + j.val]! (P i j))
+    (ee : ∀ i : Fin 3, Encloses e[i.val]! (ε i))
+    (hP : Pᵀ = P) (hV : Vᵀ = V) (ok : (solve s c p e).status = 0) :
+    let C := crossCov H P
+    let S := innovCov H P V
+    let K := gain C S
+    S.PosDef ∧ K * S = C ∧
+      Encloses (solve s c p e).acc (mahalanobis S ε) ∧
+      (∀ i : Fin 15, Encloses (solve s c p e).r[i.val + 3]! ((K *ᵥ ε) i)) ∧
+      (∀ i j : Fin 15,
+        Encloses (solve s c p e).a[(i.val + 3) * 18 + (j.val + 3)]! ((P - K * Cᵀ) i j)) ∧
+      P - K * Cᵀ = (1 - K * H) * P * (1 - K * H)ᵀ + K * V * Kᵀ := by
+  intro C S K
+  obtain ⟨hpd, hK, hacc, hr, ha⟩ := solve_sound es ec ep ee (innovCov_symm hP hV) hP ok
+  exact ⟨hpd, hK, hacc, hr, ha,
+    Elimination.schur_joseph H P V hP (isUnit_iff_ne_zero.mpr hpd.det_pos.ne')⟩
 
 end Imu.Update
