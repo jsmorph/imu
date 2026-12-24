@@ -1,10 +1,12 @@
-# Recorder and replay
+# Inertial recorder and replay
 
-The [offline viewer](explore.html) opens as a local file in a browser with WebGL 2 and gzip decompression.  It embeds the [3D assembly](assembly.glb) and [signal diagram](system.svg).  Selecting a part identifies its function.  **Isolate** shows a single part or channel, including connections under the recorder.
+The [offline viewer](explore.html) contains the [3D model](assembly.glb) and [signal diagram](system.svg).  The downloaded HTML file opens locally in a browser with WebGL 2 and gzip decompression.  **Recorder assembly** and **Replay computer** show each side separately.  **Isolate** keeps one part or channel in view.
 
-![Recorder with both instrument channels on separate supports](assembly.png)
+![Uninstalled recorder and computer displaying two simulated rolls](bench.png)
 
-The [bench layout](../hardware.md#bench-model) shortens the cables and uses illustrative carriers.  The [A3 diagram](system.pdf) follows both channels through recording and desktop replay.  The [wing trial](../simulation.md#recursive-results) uses one inertial unit and one receiver.
+**Down velocity** shows the [wing trial](../simulation.md#recursive-results) at measurement time.  The first fix at 2 s gives a fuselage estimate of 0.166 m/s down with a moving antenna.  The true downward velocity is zero.  The [recorder detail](assembly.png) uses [illustrative mounts and shortened cables](../hardware.md#bench-model).
+
+The [A3 diagram](system.pdf) traces both channels through a common recorder.  The trial uses one inertial unit and one receiver.  The computer replays their records offline.
 
 ![Signal paths from each sensor to the recorder, then to desktop replay](system.svg)
 
@@ -14,4 +16,4 @@ The [bench layout](../hardware.md#bench-model) shortens the cables and uses illu
 node model/assembly.mjs
 ```
 
-The [assembly source](assembly.mjs) uses millimeters and builds the [viewer](viewer.html.in) with Node.js.  The [geometry functions](geometry.mjs) write a binary [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) file in meters with Y up.  Each named part carries a channel and description in its node metadata.
+The [generator](assembly.mjs) builds the GLB and [viewer](viewer.html.in) with Node.js and Python 3.10 or later.  The [geometry functions](geometry.mjs) convert millimeters to meters with Y up for [glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html).  The [display](computer.mjs) plots the compiled filter's output for both runs.

@@ -1,4 +1,5 @@
 import {readFileSync, writeFileSync} from "node:fs";
+import {computer} from "./computer.mjs";
 import {gzipSync} from "node:zlib";
 import {material, part, box, cylinder, tube, curve, dot, mark, legend, turned, save} from "./geometry.mjs";
 
@@ -390,6 +391,8 @@ for (const s of all) {
   item("Remote PCA9615","The second buffer restores the single-ended I²C clock and data at the remote board.",()=>adapter(s*144,-43,-s,m));
   item("LIS2MDL","The three-axis magnetometer uses a separate bus from its counterpart.  Magnetic corrections are planned.",()=>compass(s,m));
 }
+
+await computer();
 
 const here=name=>new URL(name,import.meta.url);
 save(here("assembly.glb"));

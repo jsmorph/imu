@@ -8,7 +8,7 @@ const unit = a => mul(a,1/Math.hypot(...a));
 const tau = 2*Math.PI;
 
 const nodes = [], meshes = [], materials = [], accessors = [], bufferViews = [], buffers = [];
-let primitives, length = 0;
+let primitives, pose, length = 0;
 
 export function material(name, hex, metallicFactor=0, roughnessFactor=.5) {
   const color = hex.match(/../g).map(v => parseInt(v,16)/255);
@@ -33,7 +33,8 @@ function accessor(values, kind, min, max) {
     type:kind, count:values.length/(kind === "VEC3" ? 3 : 1), min, max})-1;
 }
 
-export function part(name, channel, description, build) {
+export function part(name, channel, description, build, placement=null) {
+  pose=placement;
   if (nodes.some(n => n.name === name)) throw new Error("Duplicate name: "+name);
   primitives = new Map();
   build();
@@ -55,7 +56,7 @@ export function part(name, channel, description, build) {
 export function save(file) {
   const gltf = {
     asset:{version:"2.0", generator:"IMU recorder assembly"},
-    scene:0, scenes:[{name:"Recorder and remote instruments",nodes:nodes.map((_,i) => i)}],
+    scene:0, scenes:[{name:"Recorder and offline replay",nodes:nodes.map((_,i) => i)}],
     nodes, meshes, materials, accessors, bufferViews, buffers:[{byteLength:length}]
   };
   const raw = Buffer.from(JSON.stringify(gltf));
@@ -75,7 +76,9 @@ function surface(m) {
   return primitives.get(m);
 }
 
-function vertex(p,[x,y,z],[a,b,c]) {
+function vertex(p,v,n) {
+  const [x,y,z]=pose?pose(v,true):v;
+  const [a,b,c]=pose?pose(n,false):n;
   p.pos.push(x/1000,z/1000,-y/1000);
   p.norm.push(a,c,-b);
   return p.pos.length/3-1;
@@ -179,6 +182,7 @@ export function dot(m,x,y,z,r,n=12) {
 }
 
 const glyphs = {
+  ".":"2021", m:"0004142320 2324344340", s:"4414031232413000",
   A:"000516364540 0343", B:"00063645443303 3342413000", C:"4536160501103041",
   D:"00063645413000", E:"46060040 0333", F:"460600 0333", G:"45361605011030414323",
   H:"0006 0343 4640", I:"0646 2620 0040", J:"064641301001", K:"0600 0246 1340",
