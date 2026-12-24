@@ -24,7 +24,7 @@ verified_compile (pages := 1) (cap := 1) (exports := [velocity]) compiled := [
   points, spin, Observation.residual, rotateSkew, jacobian, crossCov, innovationCov, Update.solve,
   withhold, extract, complete, release, finish, correct,
   Demos.Gate.allFinite, Demos.Gate.symmetric, sizedFinite, validObservation,
-  Positive.update, Positive.pivot, positive, velocity]
+  Positive.trailingUpdate, Positive.pivotStep, positive, velocity]
 
 #print axioms compiled.velocity.trapFree
 end Imu
