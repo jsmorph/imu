@@ -6,7 +6,7 @@ The [proposed instrument](hardware.md) carries two inertial measurement units (I
 
 ## Stationary turn
 
-The [example recording](examples/turn.json) simulates a clockwise turn at 90°/s about a stationary point.  At the first epoch the body is level and points north.  Antenna A sits 0.60 m forward and 0.08 m to the right of the pivot, so it moves about 0.94 m/s east and 0.13 m/s south.  Its velocity packet arrives 220 ms after the measurement, 20 ms after the next prediction epoch.
+The [example recording](examples/turn.json) simulates a clockwise turn at 90°/s about a stationary point.  At the first epoch the body is level and points north.  Antenna A sits 0.60 m forward, 0.08 m to the right, and 0.15 m above the pivot.  In this turn it moves about 0.94 m/s east and 0.13 m/s south.  Its velocity packet arrives 220 ms after the measurement, 20 ms after the next prediction epoch.
 
 The first command runs the distributed [WebAssembly program](dist/velocity.wasm) with Node.js.  The second repeats the same packets with both antenna offsets set to zero.  Each run compares the squared Mahalanobis distance of the measurement from its prediction with a threshold of 16.266.
 
@@ -20,13 +20,13 @@ python3 -B checks/fixture.py --omit-offset | node replay.mjs -
 | A | −0.126, 0.942, 0 | 0.00001137, accepted | 31.406, rejected |
 | B | 0.172, −0.935, 0 | 0.00000349, accepted | 31.476, rejected |
 
-With receiver A, the estimated east velocity of the pivot changes from zero to about −0.000366 m/s.  Under the assumed noise model, the standard deviation of that estimate falls from 0.150 to 0.0707 m/s.  That standard deviation measures uncertainty about the motion.  The interval that bounds the numerical calculation for the same velocity is less than $2 \times 10^{-15}$ m/s wide.
+With receiver A, the estimated east velocity of the pivot changes from zero to about −0.000366 m/s.  The covariance gives a standard deviation of 0.150 m/s for the east velocity error before the update and 0.0707 m/s afterward.  This uncertainty depends on the prior, the noise model, and the accuracy of the linearization.  The two returned bounds enclose the exact updated velocity for the supplied binary64 inputs and differ by less than $2 \times 10^{-15}$ m/s.
 
 ## Measurement algorithm
 
 ### Observation time and receiver
 
-The [matcher](host/replay.mjs) pairs a u-blox NAV-PVT velocity with a NAV-COV velocity covariance by receiver, restart counter, GPS week, and millisecond of the week.  It looks up the selected receiver's offset and uses the prediction at the measurement time.  Arrival time determines whether each packet falls within the trial delay limit of 250 ms.  Missing or duplicate records, conflicting offsets, invalid fixes, and inconsistent clocks withhold the update.  The [interface](interface.md#receiver-replay) specifies the checks and the metadata the recorder supplies.
+The [matcher](host/replay.mjs) pairs a u-blox NAV-PVT velocity with a NAV-COV velocity covariance by receiver, restart counter, GPS week, and millisecond of the week.  It uses the prediction at measurement time and the offset in the receiver table.  Earlier recordings without a table supply the offset in each prediction.  Arrival time determines whether each packet falls within the trial delay limit of 250 ms.  Missing or duplicate records, conflicting offsets, invalid fixes, and inconsistent clocks withhold the update.  The [interface](interface.md#receiver-replay) specifies the checks and the metadata the recorder supplies.
 
 ### Antenna motion
 
@@ -38,7 +38,7 @@ Differentiating the antenna position $p+Rr$ gives its predicted velocity $h$.  T
 w=(g-b)\times r,\qquad h=v+Rw,\qquad e=z-h.
 ```
 
-The error vector contains three components each for position, velocity, attitude, gyro bias, and accelerometer bias, in that order.  The notation $[a]_\times$ denotes the matrix for which $[a]_\times x=a\times x$.  For a small rotation expressed in body axes, the first-order change in $R$ is $R[\delta\theta]_\times$.  The observation matrix $H$ is the derivative of $h$ in these coordinates.
+The error vector contains three components each for position, velocity, attitude, gyro bias, and accelerometer bias, in that order.  For each additive error, the true value equals the nominal value plus the error.  For example, the true gyro bias is $b+\delta b$.  A small attitude error in body axes changes $R$ by $R[\delta\theta]_\times$ to first order, where $[a]_\times x=a\times x$.  The observation matrix $H$ is the derivative of $h$ in these coordinates.
 
 ```math
 H=\begin{bmatrix}0 & I & -R[w]_\times & R[r]_\times & 0\end{bmatrix}.
@@ -74,7 +74,7 @@ The [input checks](Imu/Input.lean) require the specified array sizes, finite val
 
 | Distance interval $[L,U]$ and threshold $t$ | Result |
 |---|---|
-| $U\le t$ | Accept if all 243 output intervals are valid. |
+| $U\le t$ | Accept if all 243 output intervals pass the arithmetic checks and have finite endpoints. |
 | $t<L$ | Reject the observation as an outlier. |
 | $L\le t<U$ | Withhold the update because the comparison is inconclusive. |
 
@@ -88,12 +88,12 @@ We used [exaspec](https://exaspec.com) to derive the observation matrix, prove t
 |---|---|
 | Differentiating the antenna position gives $h$ under the stated angular-rate assumption.  The observation matrix gives its derivative with respect to the state errors. | [Rigid-body motion](Imu/Geometry.lean) and [observation matrix](Imu/ObservationModel.lean) |
 | Passing both covariance checks implies positive definiteness of $P$ and $V$.  Each valid interval bounds its entry of $e$, $H$, $C$, or $S$. | [Positive pivots](Imu/PositiveProof.lean) and [observation bounds](Imu/ObservationProof.lean) |
-| Three elimination steps give the Kalman correction and the Joseph form of the covariance.  The exact posterior covariance is positive definite. | [Elimination](Imu/Elimination.lean), [update](Imu/Update.lean), and [posterior covariance](Imu/Posterior.lean) |
+| Three elimination steps give the Kalman correction and the Joseph form of the covariance.  When both input covariances pass the checks, the exact posterior covariance is positive definite. | [Elimination](Imu/Elimination.lean), [update](Imu/Update.lean), and [posterior covariance](Imu/Posterior.lean) |
 | On acceptance, $q\le t$ and all 243 intervals contain the corresponding exact values.  Rejection as an outlier implies $q>t$.  Every withheld update has empty estimate arrays. | [Correction](Imu/CorrectionProof.lean), [readout](Imu/ReadoutProof.lean), and [velocity result](Imu/VelocityProof.lean) |
-| The distributed WebAssembly file decodes to the proved module.  Starting from a fresh instance, the modeled allocations, writes, and velocity call give the Lean result without a trap. | [File check](checks/File.lean), [argument placement](Imu/Host.lean), and [compiled call](Imu/Master.lean) |
-| In LeanExe's model of Clight, the translated program admits an execution from initial memory through initialization, eight allocations with intervening stores, and one velocity call.  The result matches Lean, the heap top is at most 63,888 bytes, and memory occupies one 65,536-byte page. | [Word and byte stores](Imu/NativeMemory.lean) and [native call](Imu/Native.lean) |
+| The distributed WebAssembly file decodes to the proved module.  From the initial store in LeanExe's WebAssembly model, the allocations, writes, and velocity call give the Lean result without a trap. | [File check](checks/File.lean), [argument placement](Imu/Host.lean), and [compiled call](Imu/Master.lean) |
+| In LeanExe's model of Clight, the translated program admits an execution from initial memory through initialization, eight allocations with intervening stores, and one velocity call.  Each word uses one 64-bit store or eight byte stores.  The result matches Lean, the heap top is at most 63,888 bytes, and memory occupies one 65,536-byte page. | [Word and byte stores](Imu/NativeMemory.lean) and [native call](Imu/Native.lean) |
 
-The execution proofs cover one call from a fresh store with eight arrays totaling at most 258 elements.  Tests cover the JavaScript and C hosts, result copying and release, and the linked images.  The [development notes](devnotes.md) describe the exaspec requests and the limits of each proof.  The [interface](interface.md) explains why a rounded covariance requires a separate check of positive definiteness.
+The proofs for a fresh store cover eight arrays totaling at most 258 elements.  The proof for a later WebAssembly call assumes a ready allocator with room for the new inputs and the update.  Tests cover the JavaScript and C hosts, result copying and release, and the linked images.  The [development notes](devnotes.md) describe the exaspec requests and the limits of each proof.  The [interface](interface.md) explains why a rounded covariance requires a separate check of positive definiteness.
 
 ### Reproduction
 
