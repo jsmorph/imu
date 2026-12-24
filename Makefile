@@ -26,15 +26,18 @@ wasm: build
 	mkdir -p build
 	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.Compiled Imu.compiled.module build/velocity.wasm
 	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.MotionCompiled Imu.Motion.compiled.module build/motion.wasm
+	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.StorageCompiled Imu.Storage.compiled.module build/storage.wasm
 
 file-test: wasm
 	cmp build/velocity.wasm dist/velocity.wasm
 	cmp build/motion.wasm dist/motion.wasm
+	cmp build/storage.wasm dist/storage.wasm
 	$(CHECK) checks/File.lean
 
 host-test: build
 	python3 -B checks/run.py --source
 	python3 -B checks/motion.py --source
+	python3 -B checks/storage.py --source
 	python3 -B checks/replay.py
 
 compiler: build

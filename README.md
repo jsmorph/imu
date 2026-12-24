@@ -88,6 +88,12 @@ The [motion program](Imu/Predict.lean) advances position, velocity, a scalar-fir
 
 The correction adds the position and bias increments, uses the corrected velocity once, and right-multiplies the attitude by the rotation of the estimated error.  It returns the full reset matrix with the [right Jacobian](system.md#correction-and-reset) in its attitude block.  The [motion tests](checks/motion.py) compare these floating-point calculations against a quaternion product, an independent application of $F$ to each basis vector, and a power series for the integrated rotation.
 
+### Reuse of an estimate
+
+The [storage program](Imu/Storage.lean) converts the interval output to a finite correction and a symmetric covariance $B$.  It increases each diagonal by a scaled row sum to cover rounding in every direction.  For the exact matrix $P$ enclosed by the input, successful storage implies $B$ is positive definite and $x^\top B x\ge x^\top P x$ for every $x$.  The [width check](interface.md#storage-and-transport) also limits each $(B_{ii}-P_{ii})/B_{ii}$.
+
+Prediction and reset use the same program to enclose $TBT^\top$ and store the result, with $T$ equal to the numerical transition or reset matrix.  Each check bounds the error of that operation for its input words.  Applying the same transform preserves an existing covariance upper bound.  A changed linearization point, a new observation, or an error in the motion model requires a separate analysis.
+
 ## Verification
 
 We used [exaspec](https://exaspec.com) to derive the observation matrix, prove the elimination and covariance results, and check the host calls.  We used [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34) to compile the [Lean implementation](Imu/Compiled.lean) and prove properties of the generated programs.  The numerical theorems concern the exact linearized update on the real values represented by the binary64 inputs.
@@ -101,6 +107,7 @@ We used [exaspec](https://exaspec.com) to derive the observation matrix, prove t
 | For symmetric rounded entries and positive scales, the scaled row bound gives a covariance above the exact posterior in every direction.  For any gain $L$, its exact excess covariance over the optimum $K$ equals $(L-K)S(L-K)^\top$. | [Row bound](Imu/RowBound.lean) and [gain error](Imu/Excess.lean) |
 | On acceptance, $q\le t$ and all 243 intervals contain the corresponding exact values.  Rejection as an outlier implies $q>t$.  Every withheld update has empty estimate arrays. | [Correction](Imu/CorrectionProof.lean), [readout](Imu/ReadoutProof.lean), and [velocity result](Imu/VelocityProof.lean) |
 | The distributed WebAssembly file decodes to the proved module.  From the initial store in LeanExe's WebAssembly model, the allocations, writes, and velocity call give the Lean result without a trap. | [File check](checks/File.lean), [argument placement](Imu/Host.lean), and [compiled call](Imu/Master.lean) |
+| Successful compiled storage bounds the correction error or the covariance.  After a successful reset, the stored matrix dominates the transform of the exact velocity posterior for the supplied reset matrix. | [Storage arithmetic](Imu/StorageProof.lean), [compiled calls](Imu/StorageMaster.lean), and [reuse](Imu/Reuse.lean) |
 | For represented inputs in a ready store with enough memory, the three [motion exports](dist/motion.wasm) return their Lean results without a trap.  A successful step passes the state and matrix checks.  A failed step returns empty arrays. | [Motion calls](Imu/MotionMaster.lean) and [file check](checks/File.lean) |
 | In LeanExe's model of Clight, the translated program admits an execution from initial memory through initialization, eight allocations with intervening stores, and one velocity call.  Each word uses one 64-bit store or eight byte stores.  The result matches Lean, the heap top is at most 63,888 bytes, and memory occupies one 65,536-byte page. | [Word and byte stores](Imu/NativeMemory.lean) and [native call](Imu/Native.lean) |
 
@@ -116,13 +123,14 @@ python3 -B checks/replay.py
 python3 -B checks/review.py
 python3 -B checks/wing.py
 python3 -B checks/motion.py
+python3 -B checks/storage.py
 ```
 
-The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.
+The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly files, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.
 
 ```sh
 lake exe cache get
 make test
 ```
 
-The [CompCert tests](devnotes.md#native-test) matched WebAssembly bit for bit on AArch64 and an emulated Cortex-M7 for the [test inputs](checks/run.py).  The commands are `make native-test` and `make cortex-test` with the corresponding toolchains.  The [hardware plan](hardware.md) records the linked NUCLEO-F767ZI image sizes and the outstanding board tests.  Field measurements are needed to check the noise model, including gyro noise, timing error, and antenna survey uncertainty.
+For the velocity update, the [CompCert tests](devnotes.md#native-test) matched WebAssembly bit for bit on AArch64 and an emulated Cortex-M7 for the [test inputs](checks/run.py).  The commands are `make native-test` and `make cortex-test` with the corresponding toolchains.  The [hardware plan](hardware.md) records the linked NUCLEO-F767ZI image sizes and the outstanding board tests.  Field measurements are needed to check the noise model, including gyro noise, timing error, and antenna survey uncertainty.

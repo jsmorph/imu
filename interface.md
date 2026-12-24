@@ -88,3 +88,32 @@ Both arrival delays must be between 0 and 250,000 microseconds inclusive.  The 2
 The [decoder](host/ubx.mjs) checks frame length, message type, checksum, and time of week against the [M10 SPG 5.10 protocol](https://content.u-blox.com/sites/default/files/u-blox-M10-SPG-5.10_InterfaceDescription_UBX-21035062.pdf#page=91).  NAV-PVT must carry a three-dimensional fix with `gnssFixOK`.  NAV-COV must carry version 0 and a valid velocity block.  The decoder converts signed velocity components from mm/s to m/s and expands the six binary32 covariance entries to a symmetric binary64 matrix.  That matrix supplies the measurement noise.  The replay lacks separate calibration for gyro noise, time alignment, and antenna survey uncertainty.
 
 `node replay.mjs examples/turn.json --json` returns an entry per prediction in input order.  Each entry gives a reason and includes the numerical result if the host called the update.  The `discarded` array identifies rejected packet records by zero-based index.  Input `-` reads JSON from standard input.  Reordering packet records preserves the associations.  Each call uses its recorded prediction, independent of earlier corrections.
+
+## Storage and transport
+
+The [storage host](host/storage.mjs) loads a separate [WebAssembly module](dist/storage.wasm).  Each call takes two arrays, a vector of 15 positive finite scales $s$ in error-coordinate units, and a finite limit $\tau$ with $0\le\tau<1$.  It returns `{status, values}`.  Success has status 0 and returns a new array.  Failure returns an empty array.
+
+| Call | Arrays | Result on success |
+|---|---|---|
+| `correction` | First 18 lower and upper endpoints | Rounded corrections and corrected velocity |
+| `covariance` | Remaining 225 lower and upper endpoints | Symmetric positive definite covariance above the enclosed symmetric matrix |
+| `transport` | Transform $T$ and positive definite covariance $P$, each 15 by 15 | Symmetric positive definite covariance above $TPT^\top$ |
+
+The [correction proof](Imu/StorageProof.lean) bounds $|x_i-m_i|/s_i\le\tau$ for every $x_i$ in the interval and the returned center $m_i$.  The last three entries use the velocity scales at indices 3 through 5.  The [tests](checks/storage.py) use the square roots of input variances for scales.  Any positive finite scales give the stated bounds on success.
+
+For either covariance call, let $P_\star$ be the target matrix.  The program uses the lower triangle of the intervals for both halves of the rounded matrix $M$.  It computes the following diagonal bound with outward rounding, including the error of the rounded center.
+
+```math
+B_{ii}\ \ge\ M_{ii} + s_i\sum_j |(P_\star)_{ij}-M_{ij}|/s_j .
+```
+
+The off-diagonal entries remain those of $M$.  The [row proof](Imu/RowBound.lean) gives $B-P_\star\succeq0$.  The program checks $(B_{ii}-(P_\star)_{ii})/B_{ii}\le\tau$ by interval division and requires positive pivots for $B$.  A small error relative to a large prior could exceed the entire posterior variance.  The denominator here is the stored variance after the operation.
+
+| Status | Reason |
+|---:|---|
+| 1 | Failed input checks, including scales, limit, endpoint symmetry, or input covariance pivots |
+| 2 | Invalid interval or failed interval arithmetic |
+| 3 | Upper bound exceeds the limit |
+| 4 | Stored covariance failed its pivot check |
+
+The [compiled calls](Imu/StorageMaster.lean) require a ready store and represented inputs.  With the host's input sizes, the proved heap allowances after placement are 1,536 bytes for `correction`, 16,384 for `covariance`, and 36,864 for `transport`.  The [file check](checks/File.lean) compares the distributed bytes with the module in those proofs.

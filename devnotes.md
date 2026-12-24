@@ -138,10 +138,20 @@ The [WebAssembly proof](Imu/MotionMaster.lean) assumes represented inputs, a rea
 
 - [x] Compile prediction, correction, and the rotation matrix and check the emitted bytes.
 - [x] Measure the effect of halving the prediction interval twice.
-- [ ] Bound the covariance after prediction and rotation of the attitude errors.
+- [x] Bound the covariance after prediction and rotation of the attitude errors.
 
 ### Exact covariance bounds
 
 We asked exaspec to prove the [row bound](Imu/RowBound.lean) and the [gain comparison](Imu/Excess.lean) and to specialize them to the velocity program.  For the row bound, symmetry of the exact and rounded matrices lets the proof use the smaller of two normalized radii for each pair of indices.  Thus independently rounded radii can differ at $(i,j)$ and $(j,i)$.  Both directions still need to bound the same error.
 
 An arbitrarily large diagonal satisfies the lower bound.  The [small-variance case](review.md#reuse-of-a-covariance) shows why the next call also needs a limit on the excess relative to the stored variance.  We chose to keep the prediction on a wide result and to use the gain comparison for analysis.  Evaluating a second Joseph covariance would require adding the gain to the output.
+
+### Storage arithmetic
+
+The [implementation](Imu/Storage.lean) bounds the scaled distance between each interval and its center.  The [proof](Imu/StorageProof.lean) uses the unknown exact entry in that interval as a witness to the row inequality.  Each stored diagonal must cover the entire row error and stay within the [relative limit](interface.md#storage-and-transport).  For an accepted velocity observation, the [reuse theorem](Imu/Reuse.lean) takes the covariance from entries 18 through 242 of the output and preserves its upper bound through a supplied transform.
+
+The [fraction tests](checks/storage.py) use a relative limit of $10^{-10}$.  With unit prior variances, zero antenna offset, and isotropic noise variance $10^{-3}$, the largest relative excess was $9.0\times10^{-12}$.  At $10^{-8}$ the lower endpoint stayed positive but the result exceeded the limit.  The program withheld that covariance and the one with noise variance $2^{-56}$.  The limit is a test parameter for arithmetic error.
+
+- [x] Check that a positive but wide interval can stop reuse.
+- [x] Check the transformation of a dense covariance with exact fractions.
+- [ ] Compare the repeated predictions and accepted updates with a separate calculation.

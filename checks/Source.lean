@@ -1,5 +1,6 @@
 import Imu.Velocity
 import Imu.Predict
+import Imu.Storage
 
 private def number (s : String) : IO Float := do
   let some n := s.toNat? | throw (IO.userError s!"Invalid word {s}")
@@ -28,6 +29,15 @@ def main : IO Unit := do
     | [x,c] => step (Imu.Motion.inject (← vector x) (← vector c))
     | [x,f,g,t] =>
       step (Imu.Motion.predict (← vector x) (← vector f) (← vector g) (← number t))
+    | [op,a,b,s,t] =>
+      let f ← match op with
+        | "correction" => pure Imu.Storage.correction
+        | "covariance" => pure Imu.Storage.covariance
+        | "transport" => pure Imu.Storage.transport
+        | _ => throw (IO.userError s!"Unknown operation {op}")
+      let out := f (← vector a) (← vector b) (← vector s) (← number t)
+      IO.println out.1
+      IO.println (words out.2)
     | [v, R, g, b, r, z, p, n, t] =>
       let out := Imu.velocity (← vector v) (← vector R) (← vector g) (← vector b)
         (← vector r) (← vector z) (← vector p) (← vector n) (← number t)
