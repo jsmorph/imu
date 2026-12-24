@@ -30,7 +30,9 @@ const result = velocity([v, R, g, b, r, z, prior, noise], threshold);
 
 The host checks the number and types of the arguments and limits the arrays to 258 elements in total.  It rejects missing elements, nonnumeric entries, and excess storage before calling the module.  For each array it calls `alloc` with `8*(length+1)` bytes, then writes the length as a 64-bit integer followed by the elements, all little-endian.  The host writes a NaN array element as `0x7ff8000000000000`.  The scalar threshold passes through the WebAssembly floating-point API.  The proof covers Lean float representations, which use the canonical NaN.
 
-The [compiled theorem](Imu/Master.lean) assumes a ready allocator, represented arguments, and room for 57,280 more bytes at entry.  A one-page store has that much room above a heap top of at most 8,256.  A fresh heap starts at 4,096, and the eight arrays cost at most 2,512 bytes including allocator headers.  Releasing an allocation need not lower the heap top.  The native translation sets a one-page cap.  The WebAssembly module declares a maximum of 65,535 pages, and the JavaScript host checks that memory still occupies one page after the call.
+The [argument placement proof](Imu/Host.lean) starts with a heap top of 4,096 bytes.  The eight arrays cost at most 2,512 bytes including headers.  For a call from a ready store with represented arguments, the [compiled theorem](Imu/Master.lean) requires 57,280 bytes of room after placement.  The resulting heap top is at most 63,888 bytes for a fresh call.
+
+The [native execution proof](Imu/Native.lean) uses a one-page cap.  The WebAssembly module declares a maximum of 65,535 pages, and the JavaScript host checks that memory still occupies one page after the call.  Releasing a block can leave the heap top unchanged.  For an existing WebAssembly store, `hostCall_ready_runs` requires room for the new input blocks plus 57,280 bytes.
 
 ## Outcomes
 
@@ -54,6 +56,8 @@ For status 0, `lo` and `hi` bound the squared distance.  Status 0 with verdict 1
 | 0–14 | Error correction in the five blocks above |
 | 15–17 | Corrected reference velocity in navigation axes, m/s |
 | 18–242 | Pre-reset covariance, entry `(i,j)` at `18 + 15*i + j` |
+
+For receiver A in the [stationary turn](README.md#stationary-turn), `lower[16]` and `upper[16]` bound the updated east velocity.  The east velocity error is coordinate 4, so the endpoints at `18 + 15*4 + 4 = 82` bound its posterior variance in m²/s².  The square root of that variance is about 0.0707 m/s.
 
 Each pair of endpoints bounds one entry of the exact result.  The [posterior proof](Imu/Posterior.lean) establishes positive definiteness of the exact covariance and positivity of each upper diagonal bound.  Positive definiteness of a matrix of endpoints or rounded midpoints requires a separate check.  A subsequent prediction needs a rule for representing uncertainty after rounding, an update to the nominal state, and a covariance transformation for the new attitude coordinates.
 
