@@ -18,6 +18,20 @@ The [placement comparison](simulation.md#wing-motion-and-placement) includes ant
 
 The MAX-M10S [rate table](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf#page=4) lists a 3 Hz maximum for the default GPS, Galileo, and BeiDou B1I combination at normal performance.  GPS with Galileo supports the proposed 5 Hz rate.  Each recording needs the receiver configuration, firmware version, and measured distribution of intervals between fixes.
 
+## Bench model
+
+The [uninstalled assembly](model/README.md) groups the SPI instruments and GNSS receivers around the recorder.  Coax runs to the antennas, and each differential link ends beside a magnetometer.  The computer processes the recording separately.  The [signal diagram](model/system.svg) includes that stage.
+
+| Part | Dimension used in the model |
+|---|---|
+| [MB1137, figure 6](https://www.st.com/resource/en/user_manual/dm00244518-stm32-nucleo144-boards-mb1137-stmicroelectronics.pdf#page=15) | 70 × 133.34 mm board, 2.54 mm header pitch |
+| [MAX-M10S, mechanical specifications](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf#page=17) | 10.1 × 9.7 × 2.5 mm module |
+| [ICM-42688-P, package drawing](https://product.tdk.com/system/files/dam/doc/product/sensor/mortion-inertial/imu/data_sheet/ds-000347-icm-42688-p-v1.6.pdf#page=56) | 2.5 × 3 × 0.91 mm body |
+| [LIS2MDL, figure 10](https://www.st.com/resource/en/datasheet/lis2mdl.pdf#page=28) | 2 × 2 × 0.7 mm body |
+| [PCA9615, package outline](https://www.nxp.com/docs/en/data-sheet/PCA9615.pdf#page=21) | 3 × 3 mm body, 0.5 mm lead pitch |
+
+The carrier under the recorder represents connections to both expansion headers.  A harness identifies a signal group, and its drawn leads omit pin assignments and internal routing.  The supports, power supply, antenna housings, carrier boards, and connectors illustrate possible arrangements.  The shortened cables and bench positions supply no geometry to the estimator.  A build requires selected parts, a wiring diagram, clearance checks, and measured installation offsets.
+
 ## From a receiver to an observation
 
 The [MAX-M10S data sheet](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf#page=2) lists ROM SPG 5.10 for both variants.  In the [SPG 5.10 interface description](https://content.u-blox.com/sites/default/files/u-blox-M10-SPG-5.10_InterfaceDescription_UBX-21035062.pdf#page=98), UBX-NAV-PVT reports north, east, and down velocity in millimeters per second.  The host converts each component to meters per second and retains the original signed integers.  The same component names in [UBX-NAV-VELNED](https://content.u-blox.com/sites/default/files/u-blox-M10-SPG-5.10_InterfaceDescription_UBX-21035062.pdf#page=113) use centimeters per second.  A decoder must identify the message type before applying a scale.

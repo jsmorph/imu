@@ -204,3 +204,7 @@ The [signal diagram](model/system.svg) follows the proposed short SPI runs, coax
 ### Continuous reference for the roll
 
 The [variance comparison](simulation.md#continuous-covariance-comparison) found a smaller east-position variance in the sampled calculation than in the continuous reference.  To check the reference, we used exaspec to [derive the integral solution](Imu/Continuous.lean) from a differentiable rotation, fixed bias errors, and zero nominal acceleration.  Lean checked the initial values, derivatives, and uniqueness.  The sampled calculation still needs a separate bound for the integration error.
+
+### Uninstalled recorder
+
+The [bench model](model/README.md) uses the [published dimensions](hardware.md#bench-model) for the main board and sensor packages.  I grouped the headers on a common carrier because some instruments need pins from both sides of the recorder.  I checked the binary file's geometry, face orientation, normal lengths, and part names, then inspected rendered views from both sides and above.  A second build reproduced the same bytes.
