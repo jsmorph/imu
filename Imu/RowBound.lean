@@ -10,8 +10,8 @@ A symmetric matrix `M`, such as rounded midpoints, approximates a symmetric exac
 with `|P i j - M i j| ≤ s i * s j * E i j` for positive scales `s`.  A matrix `B` with the
 off-diagonal entries of `M` and diagonal entries at least `M i i + s i ^ 2 * ∑ j, E i j` then
 has `B - P` positive semidefinite, so `B` is positive definite when `P` is.  At each pair of
-indices, `2 |d x y| ≤ e₁ (s x)² + e₂ (t y)²` for `|d| ≤ s t e₁` and `|d| ≤ s t e₂`, and the sum
-over all pairs is the diagonal increase.  The bounds `E` need no symmetry and no sign
+indices, `2 |d x y| ≤ e₁ (s x)² + e₂ (t y)²` for `|d| ≤ s t e₁` and `|d| ≤ s t e₂`, and the
+right sides summed over all pairs give the quadratic form of the diagonal increase.  The bounds `E` need no symmetry and no sign
 condition, since the symmetry of `P` and `M` gives the bound at `(i, j)` from both `E i j` and
 `E j i`, and positive scales make every `E i j` nonnegative.
 
