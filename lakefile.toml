@@ -1,0 +1,10 @@
+name = "imu"
+defaultTargets = ["Imu"]
+
+[[require]]
+name = "leanexe"
+git = "https://github.com/exaspec/leanexe"
+rev = "390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34"
+
+[[lean_lib]]
+name = "Imu"
