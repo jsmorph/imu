@@ -173,8 +173,8 @@ theorem velocity_native (A : Archi) (X : ExtSem)
   let out := placeAll (initialHeap compiled.tables) initial as
   have hcap : initial.memoryCap compiled.module 0 = 1 := rfl
   have hr : (initialHeap compiled.tables).top.toNat + blockBytes as ≤ 65536 := by
-    rw [initial_top]
-    simp only [as, blockBytes, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+    unfold as
+    rw [initial_top, inputBytes]
     omega
   have runtime : Verified.Runtime compiled.module :=
     Verified.Examples.HostArrays.selectExports_runtime compiled.program compiled.tables
@@ -183,7 +183,7 @@ theorem velocity_native (A : Archi) (X : ExtSem)
     (by unfold Heap.Within; rw [hcap]; exact hr)
   obtain ⟨m₂, placed, hr₂, hz₂⟩ := place_inputs hE X as allocs initial_free
     (by rw [initial_top]) hr hst hz
-  have run := hostCall_start_runs ready initial_top initial_free hcap (by decide)
+  have run := hostCall_start_runs ready initial_top hcap (by decide)
     {} v R g b r z prior noise t size
   have hp : out.2.2.length = 8 := places_length as _ _
   have hl : (params out.2.2 t).length = inputTypes.length := by

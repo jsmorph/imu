@@ -40,11 +40,11 @@ theorem elements_rel (hE : EnvOk E) (hs : StoreRel A E s m) (hz : StatusRel A E 
       StoreRel A E ((List.range n).foldl (fun acc i => UInt64Array.writeElement acc p i ws[i]!) s)
         m' ∧ StatusRel A E m' 0
   | 0, _ => ⟨m, rfl, hs, hz⟩
-  | n+1, hn => by
+  | n + 1, hn => by
     obtain ⟨m₁, h₁, hr, hz₁⟩ := elements_rel hE hs hz hroom hfit hal n (by omega)
-    have ha := UInt64Array.wordAddress_toNat (word := n+1) hfit (by omega)
+    have ha := UInt64Array.wordAddress_toNat (word := n + 1) hfit (by omega)
     obtain ⟨m₂, h₂, hr₂, hz₂⟩ :=
-      put_rel hE hr hz₁ (UInt64Array.wordAddress p (n+1)) ws[n]! (by omega) (by omega)
+      put_rel hE hr hz₁ (UInt64Array.wordAddress p (n + 1)) ws[n]! (by omega) (by omega)
     refine ⟨m₂, ?_, ?_, hz₂⟩
     · unfold elements at h₁ ⊢
       rw [List.range_succ, List.foldlM_append, h₁]

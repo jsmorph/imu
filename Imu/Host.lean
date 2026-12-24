@@ -42,6 +42,13 @@ open Verified.Examples.HostArrays (place place_newArray place_top place_bump fit
 /-- The bytes of the blocks of the arrays `as`: `8 n + 56` for an array of `n` elements. -/
 def blockBytes (as : List (Array Float)) : Nat := (as.map fun a => 8 * a.size + 56).sum
 
+theorem inputBytes (v R g b r z prior noise : Array Float) :
+    blockBytes [v, R, g, b, r, z, prior, noise] =
+      448 + 8 * (v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
+        noise.size) := by
+  simp only [blockBytes, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+  omega
+
 theorem blockBytes_cons (a : Array Float) (as : List (Array Float)) :
     blockBytes (a :: as) = 8 * a.size + 56 + blockBytes as := by
   simp [blockBytes]
@@ -205,11 +212,7 @@ theorem hostCall_start {heap : Heap} {store : Store Unit} {cap : ℕ}
       out.2.1.memoryCap compiled.module 0 = cap ∧
       out.1.Within out.2.1 compiled.module 57280 := by
   intro out
-  have hb : blockBytes [v, R, g, b, r, z, prior, noise] =
-      448 + 8 * (v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
-        noise.size) := by
-    simp only [blockBytes, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
-    omega
+  have hb := inputBytes v R g b r z prior noise
   have hroom : heap.Within store compiled.module (blockBytes [v, R, g, b, r, z, prior, noise]) := by
     unfold Heap.Within
     rw [hcap, htop, hb]
@@ -255,55 +258,6 @@ theorem hostCall_initial (v R g b r z prior noise : Array Float) (t : Float)
   hostCall_start velocity_ready initial_top initial_free initial_cap (by decide)
     v R g b r z prior noise t hsize
 
-/-- The call of the export `velocity` on the arguments that `hostCall_start` places. -/
-theorem hostCall_start_runs {heap : Heap} {store : Store Unit} {cap : ℕ}
-    (hR : Ready compiled.module compiled.tables heap store) (htop : heap.top.toNat = 4096)
-    (hfree : heap.free = []) (hcap : store.memoryCap compiled.module 0 = cap) (hpos : 0 < cap)
-    (env : HostEnv Unit) (v R g b r z prior noise : Array Float) (t : Float)
-    (hsize : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
-      noise.size ≤ 258) :
-    let out := placeAll heap store [v, R, g, b, r, z, prior, noise]
-    Runs false env compiled.module 50 out.2.1 (params out.2.2 t).reverse
-      fun final values => ∃ heap' : Heap,
-        Represent.owned heap' final values.reverse (velocity v R g b r z prior noise t) ∧
-        Ready compiled.module compiled.tables heap' final ∧ heap'.top.toNat ≤ 63888 ∧
-        (velocity v R g b r z prior noise t).spec v R g b r z prior noise t ∧
-        ((velocity v R g b r z prior noise t).status = 0 →
-          (posterior R g b r prior noise).PosDef) := by
-  intro out
-  obtain ⟨hReady, hArgs, hMoves, hFits, -, hTop, -, hWithin⟩ :=
-    hostCall_start hR htop hfree hcap hpos v R g b r z prior noise t hsize
-  obtain ⟨k, hexp, f, hcall⟩ := velocity_master
-  obtain rfl := velocity_index k hexp
-  refine (hcall env out.1 out.2.1 (params out.2.2 t)
-    ((v, R, g, b, r, z, prior, noise, t) : Arguments)
-    hReady hArgs (by rw [hMoves]; exact Separate.nil) (fun i _ => by rw [hMoves]; exact Apart.nil)
-    hFits hWithin).mono ?_
-  rintro final values ⟨heap', ⟨hf, hspec, hpd⟩, hOwned, hReady', htop', -⟩
-  rw [hf] at hOwned hspec hpd
-  have htop'' : heap'.top.toNat ≤ out.1.top.toNat + 57280 := htop'
-  have hTop' : out.1.top.toNat ≤ 6608 := hTop
-  exact ⟨heap', hOwned, hReady', by omega, hspec, hpd⟩
-
-/-- The call of the export `velocity`, function 50, on the arguments placed in the store in which
-`compiled.module` starts returns, without a trap, the words of `velocity v R g b r z prior noise t`,
-which meets `Result.spec` and, with status 0, has a positive definite exact posterior.  The call
-leaves a ready store whose `top` is at most 63,888. -/
-theorem hostCall_runs (env : HostEnv Unit) (v R g b r z prior noise : Array Float) (t : Float)
-    (hsize : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
-      noise.size ≤ 258) :
-    let out := placeAll (initialHeap compiled.tables) compiled.module.initialStore
-      [v, R, g, b, r, z, prior, noise]
-    Runs false env compiled.module 50 out.2.1 (params out.2.2 t).reverse
-      fun final values => ∃ heap' : Heap,
-        Represent.owned heap' final values.reverse (velocity v R g b r z prior noise t) ∧
-        Ready compiled.module compiled.tables heap' final ∧ heap'.top.toNat ≤ 63888 ∧
-        (velocity v R g b r z prior noise t).spec v R g b r z prior noise t ∧
-        ((velocity v R g b r z prior noise t).status = 0 →
-          (posterior R g b r prior noise).PosDef) :=
-  hostCall_start_runs velocity_ready initial_top initial_free initial_cap (by decide) env
-    v R g b r z prior noise t hsize
-
 /-- The call of the export `velocity` on arguments placed in any ready store with room for their
 blocks and the 57,280 bytes of `velocity_master`, such as a store that earlier calls and releases
 leave: the call returns the words of `velocity v R g b r z prior noise t` without a trap and raises
@@ -333,11 +287,7 @@ theorem hostCall_ready_runs {heap : Heap} {store : Store Unit}
   have hW := hroom
   unfold Heap.Within at hW
   have hCap := hR.2.1
-  have hb : blockBytes [v, R, g, b, r, z, prior, noise] =
-      448 + 8 * (v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
-        noise.size) := by
-    simp only [blockBytes, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
-    omega
+  have hb := inputBytes v R g b r z prior noise
   have hFits : Fits v R g b r z prior noise := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
   obtain ⟨k, hexp, f, hcall⟩ := velocity_master
@@ -352,6 +302,50 @@ theorem hostCall_ready_runs {heap : Heap} {store : Store Unit}
   have hT : out.1.top.toNat ≤ heap.top.toNat + blockBytes [v, R, g, b, r, z, prior, noise] :=
     hPlaced.top
   exact ⟨heap', hOwned, hReady', by omega, hspec, hpd⟩
+
+/-- The call of the export `velocity` on the arguments that `hostCall_start` places. -/
+theorem hostCall_start_runs {heap : Heap} {store : Store Unit} {cap : ℕ}
+    (hR : Ready compiled.module compiled.tables heap store) (htop : heap.top.toNat = 4096)
+    (hcap : store.memoryCap compiled.module 0 = cap) (hpos : 0 < cap)
+    (env : HostEnv Unit) (v R g b r z prior noise : Array Float) (t : Float)
+    (hsize : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
+      noise.size ≤ 258) :
+    let out := placeAll heap store [v, R, g, b, r, z, prior, noise]
+    Runs false env compiled.module 50 out.2.1 (params out.2.2 t).reverse
+      fun final values => ∃ heap' : Heap,
+        Represent.owned heap' final values.reverse (velocity v R g b r z prior noise t) ∧
+        Ready compiled.module compiled.tables heap' final ∧ heap'.top.toNat ≤ 63888 ∧
+        (velocity v R g b r z prior noise t).spec v R g b r z prior noise t ∧
+        ((velocity v R g b r z prior noise t).status = 0 →
+          (posterior R g b r prior noise).PosDef) := by
+  have room : heap.Within store compiled.module
+      (blockBytes [v, R, g, b, r, z, prior, noise] + 57280) := by
+    unfold Heap.Within
+    rw [htop, hcap, inputBytes]
+    omega
+  refine (hostCall_ready_runs hR env v R g b r z prior noise t room).mono ?_
+  rintro final values ⟨heap', own, ready, top, spec, pd⟩
+  rw [htop, inputBytes] at top
+  exact ⟨heap', own, ready, by omega, spec, pd⟩
+
+/-- The call of the export `velocity`, function 50, on the arguments placed in the store in which
+`compiled.module` starts returns, without a trap, the words of `velocity v R g b r z prior noise t`,
+which meets `Result.spec` and, with status 0, has a positive definite exact posterior.  The call
+leaves a ready store whose `top` is at most 63,888. -/
+theorem hostCall_runs (env : HostEnv Unit) (v R g b r z prior noise : Array Float) (t : Float)
+    (hsize : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
+      noise.size ≤ 258) :
+    let out := placeAll (initialHeap compiled.tables) compiled.module.initialStore
+      [v, R, g, b, r, z, prior, noise]
+    Runs false env compiled.module 50 out.2.1 (params out.2.2 t).reverse
+      fun final values => ∃ heap' : Heap,
+        Represent.owned heap' final values.reverse (velocity v R g b r z prior noise t) ∧
+        Ready compiled.module compiled.tables heap' final ∧ heap'.top.toNat ≤ 63888 ∧
+        (velocity v R g b r z prior noise t).spec v R g b r z prior noise t ∧
+        ((velocity v R g b r z prior noise t).status = 0 →
+          (posterior R g b r prior noise).PosDef) :=
+  hostCall_start_runs velocity_ready initial_top initial_cap (by decide) env
+    v R g b r z prior noise t hsize
 
 /-- The host's calls of function 0, the export `alloc`, one for each array of `as` in order:
 each call starts from the store that the earlier placements leave, returns the address of its
@@ -414,8 +408,7 @@ theorem allocCalls_initial (env : HostEnv Unit) (v R g b r z prior noise : Array
       compiled.literalPool 1 ["velocity"]).1,
     allocCalls_of (m := compiled.module) hm env _ velocity_ready.1 (by rw [initial_cap]) ?_⟩
   unfold Heap.Within
-  rw [initial_cap, initial_top]
-  simp only [blockBytes, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+  rw [initial_cap, initial_top, inputBytes]
   omega
 
 /-- `hostCall_initial` holds for the sizes of a valid call, whose 258 elements give
