@@ -117,7 +117,7 @@ The [storage experiment](review.md#reuse-of-a-covariance) reproduced the negativ
 The [recorded turns](review.md#reuse-of-a-covariance) show that an upper bound at the rounded gain can fail after storing the covariance.  The [test](checks/review.py) checks the excess identity at the rounded gain against an independent expression for the optimal covariance.  Keeping the intermediate products exact isolates the effect of the last conversion to binary64.  The largest relative decrease came from east velocity in turn B.
 
 - [x] Check the full matrix identity, including the off-diagonal entries.
-- [ ] Prove the row bound and the gain identity in Lean.
+- [x] Prove the row bound and the gain identity in Lean.
 - [ ] Connect the bounds to a state used by a later prediction.
 
 ### Analytic wing motion
@@ -139,3 +139,9 @@ The [WebAssembly proof](Imu/MotionMaster.lean) assumes represented inputs, a rea
 - [x] Compile prediction, correction, and the rotation matrix and check the emitted bytes.
 - [x] Measure the effect of halving the prediction interval twice.
 - [ ] Bound the covariance after prediction and rotation of the attitude errors.
+
+### Exact covariance bounds
+
+We asked exaspec to prove the [row bound](Imu/RowBound.lean) and the [gain comparison](Imu/Excess.lean) and to specialize them to the velocity program.  For the row bound, symmetry of the exact and rounded matrices lets the proof use the smaller of two normalized radii for each pair of indices.  Thus independently rounded radii can differ at $(i,j)$ and $(j,i)$.  Both directions still need to bound the same error.
+
+An arbitrarily large diagonal satisfies the lower bound.  The [small-variance case](review.md#reuse-of-a-covariance) shows why the next call also needs a limit on the excess relative to the stored variance.  We chose to keep the prediction on a wide result and to use the gain comparison for analysis.  Evaluating a second Joseph covariance would require adding the gain to the output.
