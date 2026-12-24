@@ -27,17 +27,20 @@ wasm: build
 	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.Compiled Imu.compiled.module build/velocity.wasm
 	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.MotionCompiled Imu.Motion.compiled.module build/motion.wasm
 	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.StorageCompiled Imu.Storage.compiled.module build/storage.wasm
+	$(LAKE) env lean --run $(LX)/tools/Emit.lean Imu.FusionCompiled Imu.Fusion.compiled.module build/fusion.wasm
 
 file-test: wasm
 	cmp build/velocity.wasm dist/velocity.wasm
 	cmp build/motion.wasm dist/motion.wasm
 	cmp build/storage.wasm dist/storage.wasm
+	cmp build/fusion.wasm dist/fusion.wasm
 	$(CHECK) checks/File.lean
 
 host-test: build
 	python3 -B checks/run.py --source
 	python3 -B checks/motion.py --source
 	python3 -B checks/storage.py --source
+	python3 -B checks/fusion.py --source
 	python3 -B checks/replay.py
 	python3 -B checks/roll.py | node checks/schedule.mjs
 

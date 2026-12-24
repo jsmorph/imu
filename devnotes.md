@@ -85,7 +85,7 @@ The [velocity review](review.md) covers the calculation at [revision 580ad56](ht
 - [x] Check the decoder against the [MAX-M10S firmware](hardware.md#from-a-receiver-to-an-observation).
 - [x] Test the consequences of motion relative to the fuselage and rounding a positive covariance.
 - [x] Measure the instructions for one correction independently of the emulator's speed.
-- [ ] Establish a bound for the covariance used by the next prediction after attitude reset.
+- [x] Establish a bound for the covariance used by the next prediction after attitude reset.
 
 The [instruction count](review.md#execution-cost) changed the order of the work.  We will simulate a Cessna 172 recorder, then replay the sensor streams on a computer.  Real-time estimation on the aircraft remains a later target.  The review used synthetic data and an emulated processor.
 
@@ -98,7 +98,7 @@ The first proposed [recursive trial](simulation.md#first-recursive-comparison) s
 - [x] Specify separate files for simulated measurements, reference motion, and fault labels.
 - [x] Derive the proposed Earth-relative antenna velocity and its attitude derivative.
 - [x] Check the proposed derivatives numerically and compare the correlated update with Gaussian conditioning.
-- [ ] Ask exaspec for proofs of the [reset and covariance bound](system.md#correction-and-reset), including the rounding steps.
+- [x] Ask exaspec for proofs of the [reset and covariance bound](system.md#correction-and-reset), including the rounding steps.
 - [ ] Compare consecutive compiled predictions and corrections with an independent calculation.
 - [ ] Replay raw simulated records under changes to arrival order and source health.
 
@@ -118,7 +118,7 @@ The [recorded turns](review.md#reuse-of-a-covariance) show that an upper bound a
 
 - [x] Check the full matrix identity, including the off-diagonal entries.
 - [x] Prove the row bound and the gain identity in Lean.
-- [ ] Connect the bounds to a state used by a later prediction.
+- [x] Connect the bounds to a state used by a later prediction.
 
 ### Analytic wing motion
 
@@ -169,3 +169,11 @@ The [trial clock](interface.md#synthetic-roll-recording) crosses a GPS week boun
 For estimated attitude $R$, true attitude $A$, and gyro bias error $\delta b_g$, the [prediction proof](Imu/Dynamics.lean) differentiates $E=R^\top A$.  With estimated body rate $u$ it gives $\dot E=E[u-\delta b_g]_\times-[u]_\times E$.  Linearization at identity gives $-[u]_\times\delta\theta-\delta b_g$.  Differentiating the specific force with respect to local attitude and bias gives $-R[f]_\times\delta\theta-R\delta b_a$.
 
 We asked exaspec to prove the right-local reset, including the zero correction.  The [quaternion proof](Imu/Reset.lean) uses the exponential at zero and a continuous extension of $\arctan(x)/x$.  The [matrix proof](Imu/ResetRotation.lean) differentiates the action on each basis vector.  The [covariance proof](Imu/ResetCovariance.lean) covers all cross entries, preserves the upper bound for any real transform, and proves invertibility of the exact reset below $2\pi$ radians.  The validity of the local linearization is a separate question.
+
+### Combined steps and failure
+
+The [combined program](Imu/Fusion.lean) returns both arrays from the same decision.  This prevents a new nominal state from being paired with an old covariance if the last storage check fails.  The [failure proofs](Imu/FusionProof.lean) use equality of Lean arrays, including the bit patterns of floating-point values.  The [compiled specifications](Imu/FusionMaster.lean) imply that every result starting from a valid estimate remains a valid input.  This permits a fresh instance at each step without relying on the previous instance's allocator.
+
+We compared the generated allocation equations for the combined program with those for the separate programs.  Rewriting both sides with their generated `bound_eq` lemmas permits reuse of the earlier proofs without unfolding the generated modules.  The [host proof](Imu/FusionHost.lean) accounts for argument placement and the complete computation.  The single-epoch velocity module retains its one-page initial memory.
+
+The [tests](checks/fusion.py) check all failure stages and compare the returned words, including negative zero, with the incoming words.  One test couples the north velocity and roll errors and enlarges the yaw variance to $10^{12}$ rad².  The observation passes the gate and both pre-reset storage checks, then fails the reset width check.  This artificial scale ratio isolates a late failure in the code.

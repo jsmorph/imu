@@ -5,6 +5,7 @@ public import Imu.Dynamics
 public import Imu.MotionMaster
 public import Imu.Reuse
 public import Imu.StorageMaster
+public import Imu.FusionHost
 public import Imu.Native
 public import Imu.RowBound
 public import Imu.Excess

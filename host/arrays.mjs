@@ -26,8 +26,8 @@ export function output(x, p, length) {
   return Array.from({length}, (_, i) => view.getFloat64(Number(p) + 8 * (i + 1), true));
 }
 
-export function finish(x, pointers) {
+export function finish(x, pointers, pages = 1) {
   for (const p of pointers) x.release(p);
   if (x.allocCount.value !== x.freeCount.value) throw new Error("Unreleased memory");
-  if (x.memory.buffer.byteLength !== 65536) throw new Error("Memory grew beyond one page");
+  if (x.memory.buffer.byteLength !== pages*65536) throw new Error("Unexpected memory size");
 }

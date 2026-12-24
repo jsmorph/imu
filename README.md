@@ -94,6 +94,8 @@ The [storage program](Imu/Storage.lean) converts the interval output to a finite
 
 Prediction and reset use the same program to enclose $TBT^\top$ and store the result, with $T$ equal to the numerical transition or reset matrix.  Each check bounds the error of that operation for its input words.  Applying the same transform preserves an existing covariance upper bound.  A changed linearization point, a new observation, or an error in the motion model requires a separate analysis.
 
+The [recursive update](interface.md#recursive-update) combines the operations of one prediction or one observation in a single LeanExe call.  A prediction advances the nominal state and transports the covariance.  An accepted observation computes the velocity update, rounds and checks the correction and posterior, injects the correction, and transports the covariance through the reset.  A failure at any stage returns copies of the input state and covariance.
+
 ## Verification
 
 We used [exaspec](https://exaspec.com) to derive the observation matrix, prove the elimination and covariance results, and check the host calls.  We used [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34) to compile the [Lean implementation](Imu/Compiled.lean) and prove properties of the generated programs.  The numerical theorems concern the exact linearized update on the real values represented by the binary64 inputs.
@@ -110,6 +112,7 @@ We used [exaspec](https://exaspec.com) to derive the observation matrix, prove t
 | On acceptance, $q\le t$ and all 243 intervals contain the corresponding exact values.  Rejection as an outlier implies $q>t$.  Every withheld update has empty estimate arrays. | [Correction](Imu/CorrectionProof.lean), [readout](Imu/ReadoutProof.lean), and [velocity result](Imu/VelocityProof.lean) |
 | The distributed WebAssembly file decodes to the proved module.  From the initial store in LeanExe's WebAssembly model, the allocations, writes, and velocity call give the Lean result without a trap. | [File check](checks/File.lean), [argument placement](Imu/Host.lean), and [compiled call](Imu/Master.lean) |
 | Successful compiled storage bounds the correction error or the covariance.  After a successful reset, the stored matrix dominates the transform of the exact velocity posterior for the supplied reset matrix. | [Storage arithmetic](Imu/StorageProof.lean), [compiled calls](Imu/StorageMaster.lean), and [reuse](Imu/Reuse.lean) |
+| Each [combined call](dist/fusion.wasm) runs from a fresh store with the modeled argument placements.  A failure returns the original state and prior.  A success returns an estimate that passes the next input check. | [Steps](Imu/FusionProof.lean), [compiled results](Imu/FusionMaster.lean), and [inputs and memory](Imu/FusionHost.lean) |
 | For represented inputs in a ready store with enough memory, the three [motion exports](dist/motion.wasm) return their Lean results without a trap.  A successful step passes the state and matrix checks.  A failed step returns empty arrays. | [Motion calls](Imu/MotionMaster.lean) and [file check](checks/File.lean) |
 | In LeanExe's model of Clight, the translated program admits an execution from initial memory through initialization, eight allocations with intervening stores, and one velocity call.  Each word uses one 64-bit store or eight byte stores.  The result matches Lean, the heap top is at most 63,888 bytes, and memory occupies one 65,536-byte page. | [Word and byte stores](Imu/NativeMemory.lean) and [native call](Imu/Native.lean) |
 
@@ -126,6 +129,7 @@ python3 -B checks/review.py
 python3 -B checks/wing.py
 python3 -B checks/motion.py
 python3 -B checks/storage.py
+python3 -B checks/fusion.py
 ```
 
 The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly files, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.

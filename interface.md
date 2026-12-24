@@ -118,6 +118,42 @@ The off-diagonal entries remain those of $M$.  The [row proof](Imu/RowBound.lean
 
 The [compiled calls](Imu/StorageMaster.lean) require a ready store and represented inputs.  With the host's input sizes, the proved heap allowances after placement are 1,536 bytes for `correction`, 16,384 for `covariance`, and 36,864 for `transport`.  The [file check](checks/File.lean) compares the distributed bytes with the module in those proofs.
 
+## Recursive update
+
+The [fusion host](host/fusion.mjs) compiles [one module](dist/fusion.wasm) and creates a fresh instance for each call.  The nominal state `x` contains 16 words in order $p,v,q,b_g,b_a$, with a scalar-first quaternion taking body axes to navigation axes.  The 225 words of `p` contain the full error covariance in the [input order](#inputs).  Each inertial endpoint contains three angular rates followed by three specific forces.
+
+```js
+import {readFileSync} from "node:fs";
+import {loadFusion} from "./host/fusion.mjs";
+
+const filter = await loadFusion(readFileSync("dist/fusion.wasm"));
+if (!filter.ready(x, p)) throw new Error("Invalid initial estimate");
+const prediction = filter.propagate(x, p, first, last, dt, limit);
+if (prediction.stage) throw new Error(prediction.reason);
+const update = filter.observe(prediction.state, prediction.prior, g, r, z, noise, threshold, limit);
+```
+
+An initial estimate must pass `ready`, including the state, quaternion, and positive pivot checks.  Prediction requires $0<\Delta t\le0.005$ s.  The trial stops at a failed prediction because the retained state describes the previous epoch.  A withheld observation leaves a prediction at the correct epoch for the next increment.
+
+Both calls return `{stage, code, reason, lo, hi, state, prior}`.  The result contains the complete replacement estimate on success and copies of the input state and covariance on failure.  The host rejects oversized arrays and nonnumeric elements before invoking the export.  The bounds `lo` and `hi` refer to squared distance only for an observation at stage 0 or 3 through 7.
+
+| Stage | Meaning of `code` |
+|---:|---|
+| 0 | Success, code 0 |
+| 1 | Invalid observation state (1) or malformed prediction covariance (2) |
+| 2 | [Velocity status](#outcomes) |
+| 3 | Threshold overlap (0) or outlier (2) |
+| 4 | Correction [storage status](#storage-and-transport) |
+| 5 | Posterior storage status |
+| 6 | Injection failed on input (1), angle (2), or output (3) |
+| 7 | Reset covariance storage status |
+| 8 | Prediction failed on input (1), angle (2), or output (3) |
+| 9 | Propagated covariance storage status |
+
+For each step the scale $s_i$ is the binary64 square root of the incoming variance $P_{ii}$.  The same scales apply to both storage checks in one observation.  The per-operation limit applies to the [stored results](#storage-and-transport) for the numerical matrices that the program computed.  It does not bound accumulated error over an arbitrary sequence of steps.
+
+The [placement proof](Imu/FusionHost.lean) starts with the module's initial store and the host's length caps.  The largest input, for `observe`, uses 2,408 bytes above the initial heap top of 4,096.  Its [allocation bound](Imu/FusionMaster.lean) adds at most 124,000 bytes, giving a top at most 130,504 within two 65,536-byte pages.  The bound covers the modeled allocator and host writes.  The JavaScript process also uses memory outside the module.
+
 ## Synthetic roll recording
 
 The [generator](checks/roll.py) supplies one aligned prediction at the start, one inertial source, and one wing receiver.  The [trial matcher](host/schedule.mjs) reads `synthetic-roll-v1` with the exact time mapping in `origin`.  The local clock starts at zero and ends at `recordedThroughUs`.  The two arrays of records use the same clock for arrival times.

@@ -1,6 +1,5 @@
 import Imu.Velocity
-import Imu.Predict
-import Imu.Storage
+import Imu.Fusion
 
 private def number (s : String) : IO Float := do
   let some n := s.toNat? | throw (IO.userError s!"Invalid word {s}")
@@ -18,6 +17,11 @@ private def step (out : UInt64 × Array Float × Array Float) : IO Unit := do
   IO.println out.1
   IO.println (words out.2.1)
   IO.println (words out.2.2)
+
+private def change (out : Imu.Fusion.Change) : IO Unit := do
+  IO.println s!"{out.stage}\n{out.reason}\n{out.lo.toBits}\n{out.hi.toBits}"
+  IO.println (words out.state)
+  IO.println (words out.prior)
 
 def main : IO Unit := do
   let stream ← IO.getStdin
@@ -38,6 +42,12 @@ def main : IO Unit := do
       let out := f (← vector a) (← vector b) (← vector s) (← number t)
       IO.println out.1
       IO.println (words out.2)
+    | ["propagate",x,p,a,b,dt,l] =>
+      change (Imu.Fusion.propagate (← vector x) (← vector p) (← vector a) (← vector b)
+        (← number dt) (← number l))
+    | ["observe",x,p,g,r,z,n,t,l] =>
+      change (Imu.Fusion.observe (← vector x) (← vector p) (← vector g) (← vector r)
+        (← vector z) (← vector n) (← number t) (← number l))
     | [v, R, g, b, r, z, p, n, t] =>
       let out := Imu.velocity (← vector v) (← vector R) (← vector g) (← vector b)
         (← vector r) (← vector z) (← vector p) (← vector n) (← number t)
