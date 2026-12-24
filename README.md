@@ -1,26 +1,34 @@
 # Inertial navigation with LeanExe
 
-This project uses [exaspec](https://exaspec.com) to develop a navigation estimator for a rigid body carrying two inertial measurement units (IMUs), two GNSS antennas and receivers, and two magnetometers.  The first calculation corrects a GNSS velocity measurement for the motion of the antenna during a turn.  The planned system reports the motion of a fixed point on the body, even when it changes receivers.
+This project uses [exaspec](https://exaspec.com) to build a navigation estimator for a rigid body carrying two inertial measurement units (IMUs), two GNSS receivers, and two magnetometers.  The first program updates an existing prediction with one three-axis GNSS velocity observation.  It reports the velocity of a fixed point on the body, allowing the two antennas to occupy different positions.
 
 ## A stationary turn
 
-An antenna 0.60 m forward of a stationary pivot moves 0.94 m/s to the right at a clockwise yaw rate of 90°/s.  With the body level and pointing north, a receiver on that antenna should measure about 0.94 m/s east.  A filter that compares this reading with zero can reject a valid measurement.
+An antenna 0.60 m forward of a stationary pivot moves 0.94 m/s to the right at a clockwise yaw rate of 90°/s.  With the body level and pointing north, a receiver on that antenna should measure about 0.94 m/s east.  Comparing that reading with zero can cause the filter to reject a valid measurement.
 
-The predicted antenna velocity is `v + R ((ω − b) × r)`.  The vector `r` runs from the reference point to the antenna in body coordinates, and `ω − b` is the measured angular velocity minus the gyro bias.  The rotation `R` maps body coordinates (forward, right, down) to local navigation coordinates (north, east, down).  The host must supply a state and angular rate at the time of the observation.
+The [WebAssembly program](dist/velocity.wasm) runs with Node.js.  The test uses Python 3.10 or later for an independent calculation with exact fractions.  Both programs use their standard libraries.
 
-## Geometry proofs
+```sh
+python3 -B checks/run.py
+```
 
-The [velocity model](Imu/Geometry.lean) derives the velocity of the antenna by differentiating its position.  The theorem `hasDerivAt_predict` gives the response to small changes in velocity, attitude, and gyro bias.  The theorem `innovation_turn` gives the residual in the stationary turn with and without the antenna offset.
+The turn test uses an antenna 0.60 m forward, 0.08 m right, and 0.15 m above the pivot.  With that offset the squared distance between the measured and predicted velocities, weighted by the inverse innovation covariance, is below `3e-29`.  Assuming a zero offset gives 31.2822, above the test threshold of 16.266.
 
-With Git, Make, and [Elan](https://github.com/leanprover/elan) available, the following commands fetch the pinned dependencies and check the proofs.
+## Measurement and result
+
+The predicted antenna velocity is `v + R ((g − b) × r)`.  The vector `r` runs from the reference point to the antenna in body coordinates.  The rotation `R` maps body axes (forward, right, down) to navigation axes (north, east, down).  The model treats the bias-corrected gyro rate `g − b` as the rate relative to the navigation frame.  For raw gyros this approximation omits Earth and transport rates.
+
+The [velocity function](Imu/Velocity.lean) checks the inputs and compares the squared distance with the supplied threshold.  Acceptance returns lower and upper bounds on the correction for all 15 error coordinates, the corrected velocity, and the full covariance before the attitude reset.  All other outcomes leave the prediction with the caller and return empty estimate arrays.  The [interface](interface.md) defines the units, array layout, status codes, and time assumptions.
+
+## Proofs and tests
+
+The [geometry proofs](Imu/Geometry.lean) derive antenna velocity from position and establish the signs of the derivatives.  The [correction proof](Imu/CorrectionProof.lean) connects interval arithmetic on binary64 inputs to the exact linearized update and the Joseph covariance formula.  The [compiled program theorem](Imu/Master.lean) covers a call from a ready store with valid argument representations and space for 57,280 more bytes.  The [file proof](checks/File.lean) checks the distributed WebAssembly bytes against that module.
+
+With Git, Make, [Elan](https://github.com/leanprover/elan), Node.js, and Python available, these commands fetch the pinned dependencies and run the checks.
 
 ```sh
 lake exe cache get
 make test
 ```
 
-The test builds the Lean modules, checks the axioms that their declarations use, and replays the proofs in fresh Lean processes.  The geometry theorems concern real numbers.  Their physical interpretation assumes a rigid mounting, an attitude in the stated frames, and correctly timed observations.
-
-## Development
-
-The first milestone covers the three-axis velocity update, its proofs, and replay of timestamped measurements.  LeanExe compiles the estimator code.  The host handles sensor data and calls the compiled functions.  The [development notes](devnotes.md) record the tests and their limits.  The [hardware and measurement plan](hardware.md) covers acquisition, clocks, memory, and field tests.
+The test audits the axioms used by the project, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The [development notes](devnotes.md) describe the exaspec requests and the optional CompCert test.  The [hardware and measurement plan](hardware.md) covers acquisition, timing, and field tests.  Prediction, attitude reset, sensor selection, and physical measurements remain separate stages.
