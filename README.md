@@ -6,13 +6,15 @@ This project uses [exaspec](https://exaspec.com) to build a navigation estimator
 
 An antenna 0.60 m forward of a stationary pivot moves 0.94 m/s to the right at a clockwise yaw rate of 90°/s.  With the body level and pointing north, a receiver on that antenna should measure about 0.94 m/s east.  Comparing that reading with zero can cause the filter to reject a valid measurement.
 
-The [WebAssembly program](dist/velocity.wasm) runs with Node.js.  The test uses Python 3.10 or later for an independent calculation with exact fractions.  Both programs use their standard libraries.
+The [packet replay](replay.mjs) runs the [WebAssembly program](dist/velocity.wasm) with Node.js.  The [example](examples/turn.json) contains synthetic receiver packets from two antennas.  The first velocity packet arrives 220 ms after measurement, 20 ms past the next prediction epoch.  The replay uses the measurement epoch to find the corresponding prediction.  The tests use Python 3.10 or later for an independent calculation with exact fractions.
 
 ```sh
+node replay.mjs examples/turn.json
 python3 -B checks/run.py
+python3 -B checks/replay.py
 ```
 
-The turn test uses an antenna 0.60 m forward, 0.08 m right, and 0.15 m above the pivot.  With that offset the squared distance between the measured and predicted velocities, weighted by the inverse innovation covariance, is below `3e-29`.  Assuming a zero offset gives 31.2822, above the test threshold of 16.266.
+The numerical test before conversion to integer mm/s uses an antenna 0.60 m forward, 0.08 m right, and 0.15 m above the pivot.  With that offset the squared distance between the measured and predicted velocities, weighted by the inverse innovation covariance, is below `3e-29`.  Assuming a zero offset gives 31.2822, above the test threshold of 16.266.
 
 ## Measurement and result
 

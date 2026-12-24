@@ -52,3 +52,24 @@ For status 0, `lo` and `hi` bound the squared distance.  Status 0 with verdict 1
 | 18–242 | Pre-reset covariance, entry `(i,j)` at `18 + 15*i + j` |
 
 Each pair of endpoints bounds one entry of the exact result.  The two endpoint matrices can have different quadratic forms from the exact covariance.  A subsequent prediction needs a rule for representing uncertainty after rounding, an update to the nominal state, and a covariance transformation for the new attitude coordinates.
+
+## Receiver replay
+
+A [recording](examples/turn.json) is a JSON object with `version: 1`, a `predictions` array, and a `packets` array.  The example contains synthetic UBX frames and recorded predictions for a stationary turn.  The [fixture generator](checks/fixture.py) computes the two antenna velocities and packs each frame in little-endian order.
+
+| Field | Applies to | Meaning |
+|---|---|---|
+| `receiver`, `boot` | Both | Receiver ID and restart counter from the acquisition log |
+| `week` | Both | Full GPS week of the measurement |
+| `towMs` | Prediction | GPS milliseconds into the week, matching the packet's iTOW |
+| `measuredUs` | Prediction | Measurement epoch on the extended local microsecond clock |
+| `clockValid` | Prediction | The acquisition system has established the GPS-to-local time mapping |
+| `v`, `R`, `g`, `b`, `r`, `prior`, `threshold` | Prediction | The selected receiver's mounting offset and the state, rate, covariance, and gate at this epoch |
+| `receivedUs` | Packet | Frame completion time on the same local clock, in microseconds |
+| `ubx` | Packet | Complete UBX frame as hexadecimal bytes, including header and checksum |
+
+A replay covers one estimator lane.  Each prediction selects one receiver and its antenna offset.  The [matcher](host/replay.mjs) requires one prediction per GPS epoch and one NAV-PVT and one NAV-COV from the selected receiver and boot at that epoch.  Duplicate predictions or matching packets withhold the update.  Both arrival delays must be between 0 and 250,000 microseconds inclusive.  The 250 ms limit is a trial value pending latency measurements.
+
+The [decoder](host/ubx.mjs) checks frame length, message type, checksum, and time of week against the [M10 protocol](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=103).  NAV-PVT must carry a three-dimensional fix with `gnssFixOK`.  NAV-COV must carry version 0 and a valid velocity block.  The decoder converts signed velocity components from mm/s to m/s and expands the six binary32 covariance entries to a symmetric binary64 matrix.  That matrix supplies the measurement noise.  The replay lacks separate calibration for gyro noise, time alignment, and antenna survey uncertainty.
+
+`node replay.mjs examples/turn.json --json` returns an entry per prediction in input order.  Each entry gives a reason and includes the numerical result if the host called the update.  The `discarded` array identifies rejected packet records by zero-based index.  Input `-` reads JSON from standard input.  Each prediction is independent.  Reordering packet records preserves the associations, and an accepted result never replaces a later recorded prediction.

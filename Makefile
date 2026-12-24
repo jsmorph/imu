@@ -31,6 +31,7 @@ file-test: wasm
 
 host-test: build
 	python3 -B checks/run.py --source
+	python3 -B checks/replay.py
 
 native: build
 	lake -R build leanexe/native-verified

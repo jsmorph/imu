@@ -10,7 +10,7 @@ The project pins [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc
 
 - [x] Specify the observation, the output, and the behavior on failure.
 - [x] Check the Lean definitions, the generated code, and the proofs.
-- [ ] Replay a turn and a delayed observation against an independent calculation.
+- [x] Replay a turn and a delayed observation against an independent calculation.
 - [x] Document the hardware assumptions and remaining measurements.
 
 ### Geometry check
@@ -38,3 +38,9 @@ The [independent calculation](checks/reference.py) uses exact fractions, the adj
 ### Native test
 
 The [LeanExe native build](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/docs/native-translator.md) uses CompCert's C compiler and Clight generator.  With `CCOMP`, `CLIGHTGEN`, and `CCOMP_STDLIB` set to the compiler, generator, and target runtime directory, `make native-test` checks the translation and compares every result bit with Lean and WebAssembly.  The AArch64 run passed on the test inputs.  The installed compiler and Clight generator identify themselves as version 3.17.  The compiler configuration, assembler, linker, and host code remain part of the execution assumptions.
+
+### Replay by measurement time
+
+The [replay](interface.md#receiver-replay) matches receiver, boot, GPS week, and time of week before running the velocity update.  The trial accepts delays through 250 ms.  The first observation in the example arrives after the next predicted epoch.  The [tests](checks/replay.py) compare both corrections with the exact reference, reverse packet order, repeat the replay with one receiver, and omit the first antenna offset to force rejection.
+
+The receiver supplies the velocity covariance.  Separate contributions from gyro noise, timing error, and antenna survey uncertainty require measurements.  The [hardware plan](hardware.md) identifies what to record.  The host trusts the recorded time mapping and receiver identity, and the numerical proof starts with the arrays supplied to the compiled function.
