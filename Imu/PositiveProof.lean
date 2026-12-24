@@ -7,7 +7,7 @@ public import Demos.Gate.GateSoundness
 
 @[expose] public section
 
-/-! Soundness of `Imu.positive`.  The in-place elimination of `Imu.Positive.pivot` computes the
+/-! Soundness of `Imu.positive`.  The in-place elimination of `Imu.Positive.pivotStep` computes the
 status and the matrix of `Demos.Gate.eliminate`, whose right side it never forms, so
 `Demos.Gate.eliminate_inv` gives positive pivots of the real matrix, and with the symmetry that
 `Demos.Gate.symmetric_sound` gives, `Demos.Gate.Model.posDef_of_pivots` gives its positive
@@ -56,7 +56,7 @@ private theorem dd_toNat {d : UInt64} (hd : d.toNat ≤ 15) :
 /-- The in-place step equals the matrix that `elimStep` builds from the same array. -/
 theorem update_eq {m : Array Interval} {d k : UInt64} (p : Interval) (hd : d.toNat ≤ 15)
     (hk : k.toNat < d.toNat) (hm : m.size = d.toNat * d.toNat) :
-    update m d k p = LeanExe.build (d * d) fun t =>
+    trailingUpdate m d k p = LeanExe.build (d * d) fun t =>
       if k < t / d && k < t % d then
         sub m[t.toNat]! (mul (div m[(t / d * d + k).toNat]! p) m[(t % d * d + k).toNat]!)
       else m[t.toNat]! := by
@@ -145,7 +145,7 @@ theorem update_eq {m : Array Interval} {d k : UInt64} (p : Interval) (hd : d.toN
           · rw [ite_eq_left hlt, ite_eq_left (by omega)]
           · rw [ite_eq_right hlt, ite_eq_right (by omega)])
   obtain ⟨hs, hc⟩ := inv
-  unfold update
+  unfold trailingUpdate
   refine ext_get (by rw [hs, LeanExe.Dialect.build_size, hdd]) fun u hu => ?_
   rw [hs] at hu
   rw [hc u hu, ite_eq_left (by rw [hdd]; exact hu),
@@ -153,8 +153,8 @@ theorem update_eq {m : Array Interval} {d k : UInt64} (p : Interval) (hd : d.toN
 
 /-- One pivot of `pivot` is one step of `elimStep` on the status and the matrix. -/
 theorem pivot_view {d k : UInt64} {e : Elim} (hd : d.toNat ≤ 15) (hk : k.toNat < d.toNat)
-    (ha : e.a.size = d.toNat * d.toNat) : pivot d k (view e) = view (elimStep d k e) := by
-  unfold pivot view elimStep
+    (ha : e.a.size = d.toNat * d.toNat) : pivotStep d k (view e) = view (elimStep d k e) := by
+  unfold pivotStep view elimStep
   by_cases hs : e.status = 0
   · by_cases hp : (e.a[(k * d + k).toNat]!.status == 0 && 0.0 < e.a[(k * d + k).toNat]!.lo) = true
     · simp only [hs, beq_self_eq_true, ite_true, hp]
@@ -177,7 +177,7 @@ theorem elimStep_size {d k : UInt64} {e : Elim} (hd : d.toNat ≤ 15)
 
 /-- The pivots of `positive` are those of `Demos.Gate.eliminate` with any right side. -/
 theorem loop_eq {a : Array Float} {d : UInt64} (nu : Array Float) (hd : d.toNat ≤ 15) :
-    LeanExe.loop d (true, Observation.points a (d * d)) (fun k s => pivot d k s) =
+    LeanExe.loop d (true, Observation.points a (d * d)) (fun k s => pivotStep d k s) =
       view (Demos.Gate.eliminate a nu d) := by
   unfold Demos.Gate.eliminate
   have hx : (true, Observation.points a (d * d)) =
