@@ -117,3 +117,21 @@ The off-diagonal entries remain those of $M$.  The [row proof](Imu/RowBound.lean
 | 4 | Stored covariance failed its pivot check |
 
 The [compiled calls](Imu/StorageMaster.lean) require a ready store and represented inputs.  With the host's input sizes, the proved heap allowances after placement are 1,536 bytes for `correction`, 16,384 for `covariance`, and 36,864 for `transport`.  The [file check](checks/File.lean) compares the distributed bytes with the module in those proofs.
+
+## Synthetic roll recording
+
+The [generator](checks/roll.py) supplies one aligned prediction at the start, one inertial source, and one wing receiver.  The [trial matcher](host/schedule.mjs) reads `synthetic-roll-v1` with the exact time mapping in `origin`.  The local clock starts at zero and ends at `recordedThroughUs`.  The two arrays of records use the same clock for arrival times.
+
+| Field | Meaning |
+|---|---|
+| `origin` | Full GPS week and milliseconds into that week at local time zero |
+| `durationUs`, `stepUs` | Final measurement time and nominal sample interval, in microseconds |
+| `gnss` | Receiver ID, boot counter, nominal offset in body coordinates, first fix time, and fix period |
+| `initial` | State in order $p,v,q,b_g,b_a$ with scalar-first quaternion, and a 15 by 15 prior |
+| `threshold`, `limit` | Squared distance limit and relative numerical error limit |
+| `samples` | `measuredUs`, `receivedUs`, and `data` containing angular rate in rad/s and specific force in m/s², each in body axes |
+| `packets` | Receiver and boot, full GPS week of measurement, `receivedUs`, and a hexadecimal UBX frame |
+
+The trial closes each epoch 250,000 µs after measurement and includes records completed at that time.  Repeated packets within the window withhold the fix.  A late copy appears in the audit and leaves a closed epoch unchanged.  The [version 1 replay](#receiver-replay) checks duplicates across its whole input.  It continues to reproduce the review's [late-copy case](review.md#replay-assumptions).
+
+The generator evaluates the prescribed motion and rounds GNSS velocity to mm/s.  It supplies a synthetic noise matrix without drawing random errors from that matrix.  The calibrated inertial samples and selected fields of the UBX frames test the estimator inputs.  They omit bus transactions, receiver tracking, and the sensor acquisition chain.

@@ -1,13 +1,13 @@
 import {decode} from "./ubx.mjs";
 
-const horizonUs = 250000;
+export const horizonUs = 250000;
 const failures = ["", "invalid-observation", "invalid-prior", "invalid-noise",
                   "innovation-failed", "estimate-failed"];
 const verdicts = ["threshold-overlap", "accepted", "outlier"];
 const index = (week, tow) => week + "/" + tow;
-const count = n => Number.isSafeInteger(n) && n >= 0;
+export const count = n => Number.isSafeInteger(n) && n >= 0;
 
-function identity(a) {
+export function identity(a) {
   return a && typeof a.receiver === "string" && /^[\w.-]{1,64}$/.test(a.receiver) &&
     count(a.boot) && count(a.week);
 }
@@ -51,18 +51,23 @@ function assign(packet, byTime) {
   slot[msg.type] = {...msg, delayUs: packet.receivedUs - p.measuredUs};
 }
 
+export function pairIssue({duplicate, pvt, cov}) {
+  if (duplicate) return "duplicate-packet";
+  if (!pvt || !cov) return !pvt && !cov ? "missing-pair" : !pvt ? "missing-pvt" : "missing-cov";
+  if (pvt.delayUs < 0 || cov.delayUs < 0) return "before-measurement";
+  if (Math.max(pvt.delayUs, cov.delayUs) > horizonUs) return "late";
+  if (!pvt.valid) return "invalid-fix";
+  if (!cov.valid) return "invalid-velocity-covariance";
+}
+
 function evaluate(slot, velocity, mounts) {
   const {p, id, pvt, cov} = slot;
   const retain = reason => ({...id, reason});
   if (slot.conflict) return retain("duplicate-prediction");
   if (p.clockValid !== true) return retain("invalid-clock");
   if (slot.inconsistent) return retain("inconsistent-clock");
-  if (slot.duplicate) return retain("duplicate-packet");
-  if (!pvt || !cov) return retain(!pvt && !cov ? "missing-pair" : !pvt ? "missing-pvt" : "missing-cov");
-  if (pvt.delayUs < 0 || cov.delayUs < 0) return retain("before-measurement");
-  if (Math.max(pvt.delayUs, cov.delayUs) > horizonUs) return retain("late");
-  if (!pvt.valid) return retain("invalid-fix");
-  if (!cov.valid) return retain("invalid-velocity-covariance");
+  const issue = pairIssue(slot);
+  if (issue) return retain(issue);
 
   if (mounts !== undefined && !Object.hasOwn(mounts, p.receiver)) return retain("missing-mount");
   const r = mounts === undefined ? p.r : mounts[p.receiver];

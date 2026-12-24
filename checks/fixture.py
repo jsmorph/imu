@@ -16,6 +16,20 @@ def frame(message, payload):
     return (b"\xb5\x62" + body + bytes([a, b])).hex()
 
 
+def packets_at(source, tow, epoch, velocity, pvt_us, cov_us, *, noise=None):
+    if noise is None:
+        noise = (.0064, .0005, -.0002, .0064, .0001, .0144)
+    pvt, cov = bytearray(92), bytearray(64)
+    struct.pack_into("<I", pvt, 0, tow)
+    struct.pack_into("<BB", pvt, 20, 3, 1)
+    struct.pack_into("<iii", pvt, 48, *velocity)
+    struct.pack_into("<I", cov, 0, tow)
+    cov[6] = 1
+    struct.pack_into("<6f", cov, 40, *noise)
+    return [dict(source, receivedUs=epoch + pvt_us, ubx=frame(7, pvt)),
+            dict(source, receivedUs=epoch + cov_us, ubx=frame(0x36, cov))]
+
+
 def turn_recording(*, omit_offset=False):
     v, _, g, b, arm, _, prior, _ = turn()
     mounts, predictions, packets = {}, [], []
@@ -33,15 +47,8 @@ def turn_recording(*, omit_offset=False):
                                 prior=prior, threshold=16.266))
         north = round(-1000*g[2]*(c*r[1] + s*r[0]))
         east = round(1000*g[2]*(c*r[0] - s*r[1]))
-        pvt, cov = bytearray(92), bytearray(64)
-        struct.pack_into("<I", pvt, 0, tow)
-        struct.pack_into("<BB", pvt, 20, 3, 1)
-        struct.pack_into("<iii", pvt, 48, north, east, 0)
-        struct.pack_into("<I", cov, 0, tow)
-        cov[6] = 1
-        struct.pack_into("<6f", cov, 40, .0064, .0005, -.0002, .0064, .0001, .0144)
-        packets.append(dict(source, receivedUs=epoch + [220000, 15000][i], ubx=frame(7, pvt)))
-        packets.append(dict(source, receivedUs=epoch + [20000, 28000][i], ubx=frame(0x36, cov)))
+        packets.extend(packets_at(source, tow, epoch, [north, east, 0],
+                                  [220000, 15000][i], [20000, 28000][i]))
     return {"version": 1, "synthetic": True, "mounts": mounts, "predictions": predictions,
             "packets": sorted(packets, key=lambda p: p["receivedUs"])}
 

@@ -155,3 +155,11 @@ The [fraction tests](checks/storage.py) use a relative limit of $10^{-10}$.  Wit
 - [x] Check that a positive but wide interval can stop reuse.
 - [x] Check the transformation of a dense covariance with exact fractions.
 - [ ] Compare the repeated predictions and accepted updates with a separate calculation.
+
+### Delayed wing records
+
+The [trial clock](interface.md#synthetic-roll-recording) crosses a GPS week boundary between fixes at 2.000 and 2.200 s.  The second velocity packet arrives 5 ms before the first.  The receiver packets and calibrated IMU samples close 250 ms after each measurement in this experiment.  The [tests](checks/schedule.mjs) compare a closed epoch with its prefix, one additional microsecond of delay, an earlier duplicate, and a late duplicate.
+
+- [x] Keep the original packet replay reproducible.
+- [x] Exclude future packets and samples from closed epochs.
+- [ ] Check the correction at 2.000 s and the first subsequent prediction.

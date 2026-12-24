@@ -119,7 +119,13 @@ The [inertial comparison](checks/motion.py) starts at the exact pose and integra
 
 All three errors fell by a factor near four at each halving of the step.  The comparison measures numerical error during smooth single-axis rotation at uniform speed in a flat, nonrotating frame.  The inertial readings have exact times, constant gravity, no noise, no bandwidth limit, and no bias.  The results give no estimate of Cessna 172 navigation accuracy.
 
-The following tests require recursive replay.  The prescribed motion provides independent position, velocity, attitude, and inertial inputs.  The test clock has exact microsecond labels so that the comparisons isolate the event order.
+The [trial generator](checks/roll.py) writes a `synthetic-roll-v1` recording.  The simulated clock starts 2.1 seconds before a GPS week boundary.  The velocity packet measured at 2.200 s arrives at 2.215 s, before the packet measured at 2.000 s.  The [matcher](host/schedule.mjs) uses receiver, boot, full week, and time of week to associate the records.
+
+The [timing tests](checks/schedule.mjs) compare decisions using the entire recording with decisions using only the records that arrived by a deadline.  A recording that ends before the deadline leaves the epoch pending, even if both packets have arrived.  The test uses exact microsecond labels and a known GPS mapping.  It excludes oscillator drift, uncertain acquisition time, and clock recovery.
+
+```sh
+python3 -B checks/roll.py | node checks/schedule.mjs
+```
 
 | Trial event | Expected result |
 |---|---|

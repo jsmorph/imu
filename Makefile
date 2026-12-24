@@ -39,6 +39,7 @@ host-test: build
 	python3 -B checks/motion.py --source
 	python3 -B checks/storage.py --source
 	python3 -B checks/replay.py
+	python3 -B checks/roll.py | node checks/schedule.mjs
 
 compiler: build
 	$(LAKE) -R build leanexe/native-verified
