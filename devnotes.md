@@ -210,3 +210,5 @@ The [variance comparison](simulation.md#continuous-covariance-comparison) found 
 ### Uninstalled recorder
 
 The [bench model](model/README.md) uses the [published dimensions](hardware.md#bench-model) for the main board and sensor packages.  I grouped the headers on a common carrier because some instruments need pins from both sides of the recorder.  I checked the binary file's geometry, face orientation, normal lengths, and part names, then inspected rendered views from both sides and above.  A second build reproduced the same bytes.
+
+The [offline viewer](model/explore.html) embeds the same geometry and diagram as the individual files.  In Chromium I selected the receiver channels, isolated the header carrier under the recorder, and checked the top and oblique views.  The GLB and SVG downloads matched the originals byte for byte.  The [generator](model/assembly.mjs) rebuilds the model and viewer.  The [still image](model/assembly.png) comes from a separate render of that geometry.

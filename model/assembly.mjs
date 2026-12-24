@@ -1,3 +1,5 @@
+import {readFileSync, writeFileSync} from "node:fs";
+import {gzipSync} from "node:zlib";
 import {material, part, box, cylinder, tube, curve, dot, mark, legend, turned, save} from "./geometry.mjs";
 
 const plate=material("Hard anodized plate","334451",.6,.44);
@@ -123,7 +125,7 @@ part("Recorder base","Common","Bench layout.  Supports, fasteners, clearances, a
   }
 });
 
-part("Header interface","Common","The carrier groups both headers into short harnesses.  It represents signal groups.  Routing, pin allocation, and power distribution remain open.",()=>{
+part("Header interface","Common","This carrier groups connections from both recorder headers.  Its traces and pin assignments remain open.  The harnesses show where each signal group goes.",()=>{
   box(fanout,0,0,7.8,86,140,1.6,3,.14);
   for(const s of all) {
     for (const y of [-66,66]) {
@@ -139,7 +141,7 @@ part("Header interface","Common","The carrier groups both headers into short har
   box(resin,0,68.4,9.4,10,3.2,5,.35,.14);
 });
 
-part("NUCLEO-F767ZI","Common","The STM32F767ZI shares a clock across both instrument channels.  The recorder preserves device bytes, source, status, and capture times for offline replay.",()=>{
+part("NUCLEO-F767ZI","Common","Both channels use one STM32F767ZI timer.  The proposed recorder stores the device bytes, source, status, and capture times.  A computer replays the recording.",()=>{
   box(nucleo,0,0,11.4,70,133.34,1.6,1.6,.17);
   for(const x of [-27,0,27]) {
     const w=x===0?30:14;
@@ -239,7 +241,7 @@ function harness(s,m,y,to,count) {
   for (let i=0;i<count;i++) {
     const v=y+(i-(count-1)/2)*1.25;
     const jacket=i===0?rubber:i===count-1?red:i%2?m:etch;
-    curve(jacket,[s*40,v,14.45],[s*40,v,22],[s*to,v,23],[s*to,v,16.1],.52,10);
+    curve(jacket,[s*40,v,14.18],[s*40,v,22],[s*to,v,23],[s*to,v,16.1],.52,10);
   }
 }
 
@@ -327,7 +329,7 @@ function antenna(s,m) {
   turned(plate,x,y,[[27.5,10.1],[27.9,10.4],[27.9,16.1],[27.2,16.9]]);
   turned(m,x,y,[[27.2,16.9],[27.45,17.1],[27.45,18.5],[27.2,18.7]]);
   turned(body,x,y,[[27.2,18.7],[27.4,19.2],[27.4,20.1],[27.21,21.1],
-    [26.6,22.25],[25.5,23.5],[24.1,24.6],[22.6,25.37],[20.8,25.84],[18.6,26]]);
+    [26.6,22.25],[25.5,23.5],[24.1,24.6],[22.6,25.37],[20.8,25.84],[18.6,26]],true);
   legend(ink,x,y+1.8,26.02,2.6,"GNSS");
   legend(m,x,y-4.1,26.02,3.5,s<0?"A":"B");
   mark(m,x,y+6.8,26.02,12.1,.82);
@@ -389,4 +391,9 @@ for (const s of all) {
   item("LIS2MDL","The three-axis magnetometer uses a separate bus from its counterpart.  Magnetic corrections are planned.",()=>compass(s,m));
 }
 
-save(new URL("assembly.glb",import.meta.url));
+const here=name=>new URL(name,import.meta.url);
+save(here("assembly.glb"));
+const viewer=readFileSync(here("viewer.html.in"),"utf8")
+  .replace("@MODEL@",gzipSync(readFileSync(here("assembly.glb")),{level:9}).toString("base64"))
+  .replace("@DIAGRAM@",readFileSync(here("system.svg")).toString("base64"));
+writeFileSync(here("explore.html"),viewer);

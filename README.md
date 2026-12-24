@@ -1,6 +1,6 @@
 # Inertial navigation with LeanExe
 
-This project simulates a [Cessna 172 recorder](system.md) and replays its measurements on a computer.  An error-state extended Kalman filter predicts motion from an inertial measurement unit and corrects it with satellite velocity measurements.  The current trial uses one inertial unit and one GNSS receiver from the [proposed instrument set](hardware.md).  The [3D model](model/README.md) shows the uninstalled instruments.  The [system diagram](model/system.svg) traces the signals through desktop replay.
+This project simulates a [Cessna 172 recorder](system.md) and replays its measurements on a computer.  An error-state extended Kalman filter predicts motion from an inertial measurement unit and corrects it with satellite velocity measurements.  The current trial uses one inertial unit and one GNSS receiver from the [proposed instrument set](hardware.md).  The [3D model](model/README.md) and [system diagram](model/system.svg) share an [offline viewer](model/explore.html).
 
 [![Bench model with dual GNSS, inertial, and magnetic instruments](model/assembly.png)](model/README.md)
 

@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inertial recorder · Cessna 172 system study</title>
+<style>
+:root{font:15px/1.45 system-ui,sans-serif;color:#172b3a;--line:#c9d4da;--sub:#455f70;--field:#f4f6f7;--a:#006860;--b:#a94915}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:auto;max-width:1720px;padding:0 clamp(12px,3vw,52px)}
+header,nav,footer,.controls,.group,.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer,.controls{justify-content:space-between}
+header{padding:20px 0 15px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(1.36rem,2.4vw,1.86rem);font-weight:640;letter-spacing:-.035em;line-height:1.3;margin:0}
+.label{color:var(--sub);font-size:.76rem;font-weight:650;letter-spacing:.09em;text-transform:uppercase}
+button,select,a{color:inherit;background:#fff;border:1px solid #afc0c8;border-radius:5px;min-height:37px;padding:6px 12px;font:inherit;font-size:.93rem;font-weight:500;text-decoration:none}
+select{max-width:100%;min-width:215px}
+button,a,select{cursor:pointer}
+button:disabled{cursor:default;opacity:.48}
+button:not(:disabled):hover,a:hover,select:hover{background:var(--field);border-color:var(--sub)}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:#213e51;border-color:#213e51;color:white}
+.controls{padding:13px 0}
+.group{gap:6px}
+.group button{min-width:39px}
+canvas{display:block;height:clamp(320px,min(48vw,62vh),1000px);width:100%;touch-action:none;cursor:grab;background:var(--field)}
+canvas:active{cursor:grabbing}
+.inspection{display:grid;grid-template-columns:minmax(188px,26%) 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+h2{font-weight:620;font-size:1.02rem;margin:0} p{margin:0;max-width:87ch}
+#help,.note{color:var(--sub);font-size:.87rem}
+.note{font-weight:530}
+#help{margin-top:6px}
+footer{padding:12px 0 20px;align-items:baseline}
+#sheet{overflow:auto;background:white;text-align:center}
+#sheet img{display:block;min-width:1000px;width:100%;max-width:1500px;height:auto;margin:auto}
+#warning{padding:16px 0;color:#862600}
+@media (pointer:coarse){button,select,a{min-height:44px;font-size:16px} .group button{min-width:44px}}
+@media(max-width:760px){
+ body{padding:0 12px}header{padding:12px 0 10px;gap:10px}
+ .inspection{grid-template-columns:1fr;gap:4px}.controls{padding:9px 0}
+ canvas{height:clamp(260px,min(90vw,42vh),465px)}
+ nav{gap:6px}button,a,select{padding:7px 10px}
+ .tools{width:100%}select{flex:1;min-width:128px}
+}
+@media print{
+ body{padding:0}header,.controls,footer,#help{display:none}
+ #sheet img{min-width:0;max-height:95vh}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="label">Cessna 172 / Proposed hardware</div>
+    <h1>Inertial recorder</h1>
+  </div>
+  <nav aria-label="View">
+    <button id="assembly" aria-pressed="true" aria-controls="model">3D assembly</button>
+    <button id="diagram" aria-pressed="false" aria-controls="sheet">Signal diagram</button>
+  </nav>
+</header>
+<main>
+<section id="model" aria-label="Assembly inspection">
+  <div class="controls">
+    <div class="tools">
+      <select id="selection" aria-label="Channel or part" disabled>
+        <option value="all">Complete assembly</option>
+        <option value="Common">Recorder and power</option>
+        <option value="A">Channel A</option>
+        <option value="B">Channel B</option>
+      </select>
+      <button id="fit" disabled>Fit view</button>
+      <button id="alone" aria-pressed="false" disabled>Isolate</button>
+    </div>
+    <div class="group">
+      <button id="plan" disabled>Top</button>
+      <button id="angle" disabled>Oblique</button>
+      <button id="out" aria-label="Zoom out" disabled>−</button>
+      <button id="in" aria-label="Zoom in" disabled>+</button>
+      <button id="reset" disabled>Reset</button>
+    </div>
+  </div>
+  <div id="warning" role="alert" hidden></div>
+  <canvas id="scene" tabindex="0" aria-label="Uninstalled recorder with two GNSS antennas and two remote magnetic sensors" aria-describedby="help"></canvas>
+  <div class="inspection" aria-live="polite">
+    <h2 id="name">Complete assembly</h2>
+    <div>
+      <p id="detail"></p>
+      <p id="help">Select a part to identify it.  Drag or use the arrow keys to rotate.  Shift-drag pans.  Scroll, pinch, or press + or − to zoom.</p>
+    </div>
+  </div>
+</section>
+<section id="sheet" aria-label="Instrument and replay paths" hidden>
+  <img alt="Two instrument channels feed the same capture clock and recorder.  A computer replays the recorded measurements." src="data:image/svg+xml;base64,@DIAGRAM@">
+</section>
+</main>
+<footer>
+  <span class="note">Concept model.  Cable runs are shortened.  Mounts and connectors are illustrative.</span>
+  <a id="download" download="assembly.glb" hidden>Save GLB</a>
+</footer>
+<script type="application/octet-stream" id="binary">@MODEL@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const canvas=$("scene"), select=$("selection"), download=$("download");
+let modelURL;
+function switchView(sheet) {
+  $("sheet").hidden=!sheet;
+  $("model").hidden=sheet;
+  $("assembly").setAttribute("aria-pressed",String(!sheet));
+  $("diagram").setAttribute("aria-pressed",String(sheet));
+  download.hidden=!sheet&&!modelURL;
+  download.href=sheet?$("sheet").querySelector("img").src:modelURL;
+  download.download=sheet?"system.svg":"assembly.glb";
+  download.textContent=sheet?"Save SVG":"Save GLB";
+}
+$("diagram").onclick=()=>switchView(true);
+$("assembly").onclick=()=>switchView(false);
+
+function showError(error) {
+  $("warning").hidden=false;
+  $("warning").textContent=error.message;
+  canvas.hidden=true;
+  document.querySelector(".controls").hidden=true;
+  document.querySelector(".inspection").hidden=true;
+}
+
+async function openModel() {
+  const data=Uint8Array.from(atob($("binary").textContent),c=>c.charCodeAt(0));
+  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const bytes=await new Response(stream).arrayBuffer();
+  modelURL=URL.createObjectURL(new Blob([bytes],{type:"model/gltf-binary"}));
+  switchView(!$("sheet").hidden);
+  const size=new DataView(bytes).getUint32(12,true);
+  const model=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,size)));
+  const gl=canvas.getContext("webgl2",{alpha:false,antialias:true});
+  if(!gl) throw new Error("3D inspection requires WebGL 2.  The GLB download and signal diagram are available.");
+  inspect(gl,model,bytes,28+size);
+}
+function inspect(gl,model,bytes,start) {
+  function program(vertex,fragment) {
+    const p=gl.createProgram();
+    for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+      const s=gl.createShader(type);
+      gl.shaderSource(s,"#version 300 es\nprecision highp float;\n"+source);
+      gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p,s);
+    }
+    gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+  const vertex=`
+    layout(location=0) in vec3 pos;
+    layout(location=1) in vec3 normal;
+    uniform mat4 view;
+    out vec3 n, xyz;
+    void main() {
+      n=normal;
+      xyz=pos;
+      gl_Position=view*vec4(pos,1.);
+    }`;
+  const depth=program(vertex,"void main(){}");
+  const studio=program(vertex,`
+    in vec3 n, xyz;
+    uniform vec3 eye, base;
+    uniform float metal, rough, shade;
+    uniform int mode, id;
+    uniform mat4 sun;
+    uniform highp sampler2DShadow lightDepth;
+    out vec4 outColor;
+    float shadow(vec3 n) {
+      vec3 q=(sun*vec4(xyz+n*.00024,1.)).xyz*.5+.5;
+      if(max(abs(q.x-.5),abs(q.y-.5))>.5)return 1.;
+      float sum=0.;
+      for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++)
+        sum+=texture(lightDepth,q+vec3(float(x)/2048.,float(y)/2048.,-.000045));
+      return sum/9.;
+    }
+    void main() {
+      if(mode==1) {
+        outColor=vec4(float(id),float(255-id),128.,255.)/255.;
+        return;
+      }
+      vec3 N=normalize(n);
+      float lit=shadow(N);
+      if(mode==2) {
+        outColor=vec4(vec3(.956,.965,.97)*(.86+lit*.14),1.);
+        return;
+      }
+      vec3 L=normalize(vec3(-.67,1.4,.52));
+      vec3 F=normalize(vec3(.56,.75,-.6));
+      vec3 R=reflect(-eye,N);
+      float sky=.28+.21*N.y;
+      float key=lit*max(dot(L,N),0.);
+      float fill=max(dot(F,N),0.);
+      float edge=pow(1.-clamp(dot(eye,N),0.,1.),5.);
+      float spec=pow(max(dot(R,L),0.),34.-23.*rough)*key
+                +pow(max(dot(R,F),0.),42.-30.*rough)*fill;
+      vec3 fr=mix(mix(vec3(.039),base,metal),vec3(.82),edge);
+      vec3 env=mix(vec3(.19,.21,.23),vec3(.67,.72,.76),R.y*.5+.5);
+      env+=vec3(pow(max(dot(R,normalize(vec3(-.62,.77,-.19))),0.),28.-20.*rough));
+      vec3 c=base*(.055+sky+.39*key+.27*fill)*(1.-.72*metal)
+             +fr*(env*(.38+.62*metal)+spec*(1.08-rough));
+      c=mix(vec3(.54)+.22*c,c,shade);
+      outColor=vec4(1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,1.);
+    }`);
+  const uniforms=Object.fromEntries(["view","sun","eye","base","metal","rough","shade","mode","id"]
+    .map(k=>[k,gl.getUniformLocation(studio,k)]));
+  function mesh(vertices,normals,indices) {
+    const vao=gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    function buffer(target,data) {
+      gl.bindBuffer(target,gl.createBuffer());
+      gl.bufferData(target,data,gl.STATIC_DRAW);
+    }
+    for(const [i,v] of [vertices,normals].entries()) {
+      buffer(gl.ARRAY_BUFFER,v);
+      gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);
+      gl.enableVertexAttribArray(i);
+    }
+    buffer(gl.ELEMENT_ARRAY_BUFFER,indices);
+    return ()=>{
+      gl.bindVertexArray(vao);
+      gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_INT,0);
+    };
+  }
+  function data(i) {
+    const v=model.bufferViews[model.accessors[i].bufferView];
+    const ArrayType=v.target===gl.ARRAY_BUFFER?Float32Array:Uint32Array;
+    return new ArrayType(bytes,start+v.byteOffset,v.byteLength/4);
+  }
+  const groups={};
+  const shapes=[];
+  for(const [i,node] of model.nodes.entries()) {
+    const group=node.extras.channel;
+    if(!groups[group]) {
+      groups[group]=document.createElement("optgroup");
+      groups[group].label=group==="Common"?"Recorder":"Channel "+group;
+      select.append(groups[group]);
+    }
+    groups[group].append(new Option(node.name,String(i)));
+    for(const p of model.meshes[node.mesh].primitives) {
+      const {POSITION,NORMAL}=p.attributes;
+      const draw=mesh(data(POSITION),data(NORMAL),data(p.indices));
+      shapes.push({i,group,draw,bounds:model.accessors[POSITION],
+        mat:model.materials[p.material].pbrMetallicRoughness});
+    }
+  }
+  const floor=mesh(new Float32Array([-2,-.0001,2,2,-.0001,2,2,-.0001,-2,-2,-.0001,-2]),
+    new Float32Array([0,1,0,0,1,0,0,1,0,0,1,0]),new Uint32Array([0,1,2,0,2,3]));
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.disable(gl.DITHER);
+  function basis(yaw,tilt) {
+    const a=Math.sin(yaw),b=Math.cos(yaw),c=Math.sin(tilt),d=Math.cos(tilt);
+    return [[b,0,-a],[-a*c,d,-b*c],[a*d,c,b*d]];
+  }
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  function projection([right,up,eye],center,w,h) {
+    const rows=[right.map(x=>2*x/w),up.map(x=>2*x/h),eye.map(x=>-x)];
+    return [0,1,2,3].flatMap(i=>[...rows.map(v=>i<3?v[i]:-dot(v,center)),i===3?1:0]);
+  }
+  const sun=projection(basis(Math.atan2(-.67,.52),Math.atan2(1.4,Math.hypot(.67,.52))),[0,0,0],.52,.52);
+  const light=gl.createTexture(), fb=gl.createFramebuffer(), target=gl.TEXTURE_2D;
+  gl.bindTexture(target,light);
+  gl.texStorage2D(target,1,gl.DEPTH_COMPONENT24,2048,2048);
+  for(const param of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(target,param,gl.LINEAR);
+  gl.texParameteri(target,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,target,light,0);
+  gl.drawBuffers([gl.NONE]);
+  gl.readBuffer(gl.NONE);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE) throw new Error("Depth buffer unavailable.");
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.useProgram(studio);
+  gl.uniformMatrix4fv(uniforms.sun,false,sun);
+  const info={
+    all:"Two receivers and two inertial sensors sit near the recorder.  Coax runs to each GNSS antenna.  Differential clock and data pairs connect the remote magnetometers.",
+    Common:"The NUCLEO-F767ZI records both channels against a common timer.  The lower carrier represents the header connections.  Power enters at the rear.",
+    A:"The teal channel uses UART4, TIM2 channel 1, SPI4, and I²C1.",
+    B:"The orange channel uses USART6, TIM2 channel 3, SPI5, and I²C2."
+  };
+  let yaw=.26, tilt=.94, center=[0,.013,-.008], scale=1;
+  const selected=s=>select.value==="all"||select.value===s.group||select.value===String(s.i);
+  const isolated=()=>$("alone").getAttribute("aria-pressed")==="true";
+  let visible;
+  function updateScene() {
+    $("alone").disabled=select.value==="all";
+    if($("alone").disabled)$("alone").setAttribute("aria-pressed","false");
+    if(!isolated() && visible===shapes)return;
+    visible=isolated()?shapes.filter(selected):shapes;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+    gl.viewport(0,0,2048,2048);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(depth);
+    gl.uniformMatrix4fv(gl.getUniformLocation(depth,"view"),false,sun);
+    for(const s of visible)s.draw();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.useProgram(studio);
+  }
+  function render(picking=false) {
+    const axes=basis(yaw,tilt);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clearColor(.956,.965,.97,1);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(uniforms.view,false,projection(axes,center,
+      canvas.clientWidth/scale,canvas.clientHeight/scale));
+    gl.uniform3fv(uniforms.eye,axes[2]);
+    gl.uniform1i(uniforms.mode,picking?1:0);
+    for(const s of visible) {
+      if(picking) gl.uniform1i(uniforms.id,s.i+1);
+      else {
+        gl.uniform3fv(uniforms.base,s.mat.baseColorFactor.slice(0,3));
+        gl.uniform1f(uniforms.metal,s.mat.metallicFactor);
+        gl.uniform1f(uniforms.rough,s.mat.roughnessFactor);
+        gl.uniform1f(uniforms.shade,selected(s)?1:.12);
+      }
+      s.draw();
+    }
+    if(!picking && tilt>0) {
+      gl.uniform1i(uniforms.mode,2);
+      floor();
+    }
+  }
+
+  function fit() {
+    const targets=shapes.filter(selected);
+    const axes=basis(yaw,tilt);
+    const limits=axes.map(()=>[Infinity,-Infinity]);
+    for(const {bounds} of targets) for(let j=0;j<8;j++) {
+      const p=bounds.min.map((v,k)=>j&(1<<k)?bounds.max[k]:v);
+      axes.forEach((axis,k)=>{
+        const d=dot(p,axis);
+        limits[k][0]=Math.min(limits[k][0],d);
+        limits[k][1]=Math.max(limits[k][1],d);
+      });
+    }
+    const mid=limits.map(([a,b])=>(a+b)/2);
+    center=axes.map((_,k)=>axes.reduce((sum,axis,i)=>sum+axis[k]*mid[i],0));
+    scale=.89*Math.min(canvas.clientWidth/(limits[0][1]-limits[0][0]),
+      canvas.clientHeight/(limits[1][1]-limits[1][0]));
+    render();
+  }
+  function choose(value,frame=true) {
+    select.value=value;
+    updateScene();
+    const node=model.nodes[value];
+    $("name").textContent=select.selectedOptions[0].text;
+    $("name").style.color=({A:"var(--a)",B:"var(--b)"})[node?.extras.channel??value]??"inherit";
+    $("detail").textContent=node?.extras.description??info[value];
+    if(frame)fit();
+    else render();
+  }
+  function pick(x,y) {
+    render(true);
+    const p=new Uint8Array(4), r=canvas.getBoundingClientRect();
+    gl.readPixels(Math.floor((x-r.left)*canvas.width/r.width),
+      canvas.height-1-Math.floor((y-r.top)*canvas.height/r.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);
+    choose(p[2]===128&&p[1]+p[0]===255&&model.nodes[p[0]-1]?String(p[0]-1):"all",false);
+  }
+  function rotate(x,y) {
+    yaw+=x;
+    tilt=Math.max(-Math.PI/2,Math.min(Math.PI/2,tilt+y));
+    render();
+  }
+  function pan(x,y) {
+    const [right,up]=basis(yaw,tilt);
+    center=center.map((v,i)=>v-(x*right[i]-y*up[i])/scale);
+  }
+  function zoom(factor,x=0,y=0) {
+    pan(-x,-y);
+    scale=Math.max(canvas.clientWidth,Math.min(120*canvas.clientWidth,scale*factor));
+    pan(x,y);
+    render();
+  }
+  function reset() {
+    yaw=.26;
+    tilt=.94;
+    choose("all");
+  }
+  const pointers=new Map();
+  let moved=false,origin;
+  const distance=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+  canvas.onpointerdown=e=>{
+    if(e.button!==0)return;
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,e);
+    origin=e;
+    moved=pointers.size>1;
+  };
+  canvas.onpointermove=e=>{
+    const before=pointers.get(e.pointerId);
+    if(!before)return;
+    if(!moved&&distance(origin,e)<4)return;
+    moved=true;
+    pointers.set(e.pointerId,e);
+    const dx=e.clientX-before.clientX, dy=e.clientY-before.clientY;
+    if(pointers.size===2) {
+      const other=Array.from(pointers.values()).find(p=>p.pointerId!==e.pointerId);
+      const r=canvas.getBoundingClientRect();
+      pan(dx/2,dy/2);
+      zoom(distance(other,e)/Math.max(1,distance(other,before)),
+        (other.clientX+e.clientX-r.width)/2-r.left,(other.clientY+e.clientY-r.height)/2-r.top);
+    } else if(e.shiftKey) {
+      pan(dx,dy);
+      render();
+    } else rotate(-dx*.009,dy*.009);
+  };
+  canvas.onpointerup=e=>{
+    if(pointers.delete(e.pointerId)&&!moved)pick(e.clientX,e.clientY);
+  };
+  canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+  canvas.onwheel=e=>{
+    e.preventDefault();
+    const r=canvas.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY*(e.deltaMode ? .04 : .0017)),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+  };
+  canvas.onkeydown=e=>{
+    const action={
+      ArrowLeft:()=>rotate(.15,0), ArrowRight:()=>rotate(-.15,0),
+      ArrowDown:()=>rotate(0,.15), ArrowUp:()=>rotate(0,-.15),
+      "+":()=>zoom(1.28), "=":()=>zoom(1.28), "-":()=>zoom(1/1.28),
+      Home:reset, Escape:reset, f:fit
+    }[e.key];
+    if(action){e.preventDefault();action();}
+  };
+  select.onchange=()=>choose(select.value);
+  $("fit").onclick=fit;
+  $("alone").onclick=()=>{
+    $("alone").setAttribute("aria-pressed",String(!isolated()));
+    updateScene();
+    if(isolated())fit();
+    else render();
+  };
+  $("in").onclick=()=>zoom(1.28);
+  $("out").onclick=()=>zoom(1/1.28);
+  $("plan").onclick=()=>{yaw=0;tilt=Math.PI/2;fit();};
+  $("angle").onclick=()=>{yaw=.26;tilt=.94;fit();};
+  $("reset").onclick=reset;
+  document.querySelectorAll(".controls [disabled]").forEach(el=>el.disabled=false);
+  new ResizeObserver(()=>{
+    if(!canvas.clientWidth)return;
+    const ratio=Math.min(2,devicePixelRatio||1);
+    const w=Math.round(canvas.clientWidth*ratio), h=Math.round(canvas.clientHeight*ratio);
+    if(canvas.width===w&&canvas.height===h)render();
+    else {canvas.width=w;canvas.height=h;fit();}
+  }).observe(canvas);
+  reset();
+}
+openModel().catch(showError);
+</script>
+</body>
+</html>

@@ -207,16 +207,20 @@ export function legend(m,x,y,z,height,text) {
   }
 }
 
-export function turned(m,x,y,profile,n=72) {
+export function turned(m,x,y,profile,smooth=false,n=80) {
   const ring=([r,h])=>Array.from({length:n},(_,i)=>
     [x+r*Math.cos(tau*i/n),y+r*Math.sin(tau*i/n),h]);
   const rows=profile.map(ring);
   face(m,rows[0].slice().reverse(),[0,0,-1]);
+  const normal=([dr,dz])=>Array.from({length:n},(_,j)=>
+    unit([dz*Math.cos(tau*j/n),dz*Math.sin(tau*j/n),-dr]));
+  const slope=profile.slice(1).map((v,i)=>unit(sub(v,profile[i])));
+  let prev=normal(slope[0]);
   for(let i=1;i<rows.length;i++) {
-    const [dr,dz]=sub(profile[i],profile[i-1]);
-    const ns=Array.from({length:n},(_,j)=>
-      unit([dz*Math.cos(tau*j/n),dz*Math.sin(tau*j/n),-dr]));
-    band(m,rows[i-1],rows[i],ns);
+    const flat=normal(slope[i-1]);
+    const next=normal(add(slope[i-1],slope[i]??[-1,0]));
+    band(m,rows[i-1],rows[i],smooth?prev:flat,smooth?next:flat);
+    prev=next;
   }
   face(m,rows.at(-1),[0,0,1]);
 }
