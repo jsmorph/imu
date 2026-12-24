@@ -1,3 +1,3 @@
 module
 
-public import Imu.ObservationProof
+public import Imu.ReadoutProof
