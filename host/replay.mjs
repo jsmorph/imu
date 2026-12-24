@@ -51,7 +51,7 @@ function assign(packet, byTime) {
   slot[msg.type] = {...msg, delayUs: packet.receivedUs - p.measuredUs};
 }
 
-function evaluate(slot, velocity) {
+function evaluate(slot, velocity, mounts) {
   const {p, id, pvt, cov} = slot;
   const retain = reason => ({...id, reason});
   if (slot.conflict) return retain("duplicate-prediction");
@@ -64,8 +64,16 @@ function evaluate(slot, velocity) {
   if (!pvt.valid) return retain("invalid-fix");
   if (!cov.valid) return retain("invalid-velocity-covariance");
 
+  if (mounts !== undefined && !Object.hasOwn(mounts, p.receiver)) return retain("missing-mount");
+  const r = mounts === undefined ? p.r : mounts[p.receiver];
+  if (!Array.isArray(r) || r.length !== 3 || !r.every(Number.isFinite)) return retain("invalid-mount");
+  if (mounts !== undefined && p.r !== undefined &&
+      (!Array.isArray(p.r) || p.r.length !== 3 || r.some((x, i) => x !== p.r[i]))) {
+    return retain("mount-mismatch");
+  }
+
   const z = pvt.mmPerSec.map(v => v / 1000);
-  const arrays = [p.v, p.R, p.g, p.b, p.r, z, p.prior, cov.noise];
+  const arrays = [p.v, p.R, p.g, p.b, r, z, p.prior, cov.noise];
   const lengths = [3, 9, 3, 3, 3, 3, 225, 9];
   if (arrays.some((a, i) => !Array.isArray(a) || a.length !== lengths[i] ||
         a.some(x => typeof x !== "number")) || typeof p.threshold !== "number") {
@@ -80,6 +88,10 @@ function evaluate(slot, velocity) {
 export function replay(recording, velocity) {
   if (recording?.version !== 1 || !Array.isArray(recording.predictions) ||
       !Array.isArray(recording.packets)) throw new Error("Expected a version 1 recording");
+  const {mounts} = recording;
+  if (mounts !== undefined && (!mounts || typeof mounts !== "object" || Array.isArray(mounts))) {
+    throw new Error("Invalid receiver mounts");
+  }
   const slots = recording.predictions.map(prepare);
   const byTime = new Map();
   for (const slot of slots) {
@@ -94,5 +106,5 @@ export function replay(recording, velocity) {
     const reason = assign(value, byTime);
     if (reason) discarded.push({packet, reason});
   }
-  return {epochs: slots.map(slot => evaluate(slot, velocity)), discarded};
+  return {epochs: slots.map(slot => evaluate(slot, velocity, mounts)), discarded};
 }

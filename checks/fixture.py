@@ -18,7 +18,7 @@ def frame(message, payload):
 
 def turn_recording(*, omit_offset=False):
     v, _, g, b, arm, _, prior, _ = turn()
-    predictions, packets = [], []
+    mounts, predictions, packets = {}, [], []
     for i, name in enumerate(["A", "B"]):
         tow = 360000 + 200*i
         epoch = 1000000 + 200000*i
@@ -26,9 +26,10 @@ def turn_recording(*, omit_offset=False):
         angle = i * math.pi/10
         c, s = math.cos(angle), math.sin(angle)
         r = [arm[0] * (-1)**i, arm[1], arm[2]]
+        mounts[name] = [0, 0, 0] if omit_offset else r
         rotation = [c, -s, 0, s, c, 0, 0, 0, 1]
         predictions.append(dict(source, towMs=tow, measuredUs=epoch, clockValid=True,
-                                v=v, R=rotation, g=g, b=b, r=[0, 0, 0] if omit_offset else r,
+                                v=v, R=rotation, g=g, b=b,
                                 prior=prior, threshold=16.266))
         north = round(-1000*g[2]*(c*r[1] + s*r[0]))
         east = round(1000*g[2]*(c*r[0] - s*r[1]))
@@ -41,13 +42,13 @@ def turn_recording(*, omit_offset=False):
         struct.pack_into("<6f", cov, 40, .0064, .0005, -.0002, .0064, .0001, .0144)
         packets.append(dict(source, receivedUs=epoch + [220000, 15000][i], ubx=frame(7, pvt)))
         packets.append(dict(source, receivedUs=epoch + [20000, 28000][i], ubx=frame(0x36, cov)))
-    return {"version": 1, "synthetic": True, "predictions": predictions,
+    return {"version": 1, "synthetic": True, "mounts": mounts, "predictions": predictions,
             "packets": sorted(packets, key=lambda p: p["receivedUs"])}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--omit-offset", action="store_true",
-                        help="Assume zero offsets in the predictions and keep the same packets")
+                        help="Use zero mounting offsets and keep the same packets")
     args = parser.parse_args()
     print(json.dumps(turn_recording(omit_offset=args.omit_offset), allow_nan=False, indent=2))

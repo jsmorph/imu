@@ -20,6 +20,8 @@ In the [M10 interface description](https://content.u-blox.com/sites/default/file
 
 [UBX-NAV-COV](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=103) supplies separate symmetric position and velocity covariance matrices.  Each has its own validity flag.  A velocity observation needs the matching receiver and measurement epoch, a valid velocity covariance, and a check of the matrix before use.  A joint position and velocity update would also require a model of the correlations between those two blocks.
 
+The replay takes the full GPS week and the clock mapping from the acquisition log.  The NAV-PVT fields `validDate`, `validTime`, `fullyResolved`, and `tAcc` describe UTC.  A recorder can check the GPS week and time of week against [UBX-NAV-TIMEGPS](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=121) with `weekValid` and `towValid` set.  The recorder must also associate each receiver port with the surveyed antenna named in the [mounting table](interface.md#receiver-replay).
+
 The host must distinguish the receiver's measurement epoch, the capture of a pulse edge, and the arrival of a packet.  [UBX-TIM-TP](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=138) describes the next pulse.  Reconstructing the observation time requires the receiver's week and time of week, the pulse history, and the local timer.  A receiver restart or counter wrap must preserve the distinction between observations on either side of the change.
 
 ## Timing and memory

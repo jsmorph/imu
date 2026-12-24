@@ -43,8 +43,8 @@ class Replay(unittest.TestCase):
             self.assertEqual(obs["reason"], "accepted")
             self.assertEqual(obs["mmPerSec"], mm)
             r = obs["result"]
-            args = [p[k] for k in ("v", "R", "g", "b", "r")] + [
-                [v/1000 for v in mm], p["prior"], noise]
+            args = [p[k] for k in ("v", "R", "g", "b")] + [
+                log["mounts"][p["receiver"]], [v/1000 for v in mm], p["prior"], noise]
             result = (r["status"], r["verdict"], bits(r["lo"]), bits(r["hi"]),
                       list(map(bits, r["lower"])), list(map(bits, r["upper"])))
             verify(args, p["threshold"], result, (0, 1))
@@ -61,6 +61,33 @@ class Replay(unittest.TestCase):
             self.assertGreater(obs["result"]["lo"], 31)
             self.assertEqual(obs["result"]["lower"], [])
             self.assertEqual(obs["result"]["upper"], [])
+
+    def test_receiver_mount(self):
+        log = turn_recording()
+        original = replay(log)["epochs"]
+        first = log["predictions"][0]
+        other = [p.copy() for p in log["packets"] if p["receiver"] == "B"]
+        for packet in other:
+            change(packet, 0, "<I", first["towMs"])
+        log["packets"].extend(other)
+        out = replay(log)
+        self.assertEqual(out["epochs"], original)
+        self.assertEqual([p["reason"] for p in out["discarded"]], ["wrong-receiver"]*2)
+
+        mounts = log["mounts"]
+        first["r"] = mounts["B"]
+        for table, reason in [(mounts, "mount-mismatch"), ({"B": mounts["B"]}, "missing-mount"),
+                              ({**mounts, "A": [0, 0]}, "invalid-mount")]:
+            epochs = replay({**log, "mounts": table})["epochs"]
+            self.assertEqual(epochs[0]["reason"], reason)
+            self.assertNotIn("result", epochs[0])
+            self.assertEqual(epochs[1], original[1])
+
+        log = turn_recording()
+        mounts = log.pop("mounts")
+        for p in log["predictions"]:
+            p["r"] = mounts[p["receiver"]]
+        self.assertEqual(replay(log)["epochs"], original)
 
     def test_rejected_frames(self):
         for key, value, reason in [

@@ -59,20 +59,25 @@ Each pair of endpoints bounds one entry of the exact result.  The [posterior pro
 
 ## Receiver replay
 
-A [recording](examples/turn.json) is a JSON object with `version: 1`, a `predictions` array, and a `packets` array.  The example contains synthetic UBX frames and recorded predictions for a stationary turn.  The [fixture generator](checks/fixture.py) computes the two antenna velocities and packs each frame in little-endian order.
+A [recording](examples/turn.json) is a JSON object with `version: 1`, a `mounts` object, a `predictions` array, and a `packets` array.  The example contains synthetic UBX frames and recorded predictions for a stationary turn.  The [fixture generator](checks/fixture.py) computes the two antenna velocities and packs each frame in little-endian order.
 
 | Field | Applies to | Meaning |
 |---|---|---|
+| `mounts` | Recording | Map from receiver ID to its fixed body-frame offset `r` in meters |
 | `receiver`, `boot` | Both | Receiver ID and restart counter from the acquisition log |
 | `week` | Both | Full GPS week of the measurement |
 | `towMs` | Prediction | GPS milliseconds into the week, matching the packet's iTOW |
 | `measuredUs` | Prediction | Measurement epoch on the extended local microsecond clock |
 | `clockValid` | Prediction | The acquisition system has established the GPS-to-local time mapping |
-| `v`, `R`, `g`, `b`, `r`, `prior`, `threshold` | Prediction | The selected receiver's mounting offset and the state, rate, covariance, and gate at this epoch |
+| `v`, `R`, `g`, `b`, `prior`, `threshold` | Prediction | State, rate, covariance, and gate at this epoch |
 | `receivedUs` | Packet | Frame completion time on the same local clock, in microseconds |
 | `ubx` | Packet | Complete UBX frame as hexadecimal bytes, including header and checksum |
 
-A replay covers one estimator lane.  Each prediction selects one receiver and its antenna offset.  The [matcher](host/replay.mjs) requires one prediction per GPS epoch and one NAV-PVT and one NAV-COV from the selected receiver and boot at that epoch.  Duplicate predictions or matching packets withhold the update.  Among unique predictions with valid clocks, local measurement times must increase in GPS epoch order.  A tie or reversal withholds the update at every epoch involved, with reason `inconsistent-clock`.  The acquisition system remains responsible for the accuracy of the recorded time mapping.
+A replay covers one estimator lane.  Each prediction selects one receiver.  The [matcher](host/replay.mjs) requires one prediction per GPS epoch and one NAV-PVT and one NAV-COV from the selected receiver and boot at that epoch.  Duplicate predictions or repeated packets of either type withhold the update.  Packets from a second receiver at the same epoch appear in `discarded` with reason `wrong-receiver`.
+
+The selected receiver must have three finite coordinates in `mounts`.  A missing or invalid entry withholds the update with reason `missing-mount` or `invalid-mount`.  If the prediction also supplies `r`, a difference in any coordinate gives `mount-mismatch`.  For earlier version 1 recordings without `mounts`, replay trusts each prediction's `r`.  The acquisition log must identify which receiver and antenna each port serves.
+
+Among unique predictions with valid clocks, local measurement times must increase in GPS epoch order.  A tie or reversal withholds the update at every epoch involved, with reason `inconsistent-clock`.  The acquisition system remains responsible for the accuracy of the recorded time mapping.
 
 Both arrival delays must be between 0 and 250,000 microseconds inclusive.  The 250 ms limit is a trial value pending latency measurements.  The host measures both delays from the prediction's local measurement time.
 
