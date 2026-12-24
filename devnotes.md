@@ -196,3 +196,7 @@ The [trial results](simulation.md#recursive-results) separate two discrepancies.
 We asked exaspec to compare a one-pass [packet accumulator](Imu/Deadline.lean) with a count of matching records on the inclusive interval.  Lean proves both directions of eligibility and stability under later arrivals.  The theorem assumes decoded packets, exact times, and a fixed mapping from each key to one epoch.  Counting occurrences keeps two identical copies from passing as a single record.
 
 The directory guides link each program with its host, its tests, and the [proof index](algorithms.md#verification).  The root guide gives the two runnable examples.  The detailed algorithms and the numerical assumptions now share one [reference](algorithms.md).
+
+### Instrument connections
+
+The [signal diagram](model/system.svg) follows the proposed short SPI runs, coaxial antenna feeds, and separate differential links to the magnetometers.  I checked the proposed MCU ports against the [MB1137 header table](https://www.st.com/resource/en/user_manual/dm00244518-stm32-nucleo144-boards-mb1137-stmicroelectronics.pdf#page=70).  The board revision, alternate functions, jumpers, pull-ups, and power distribution require physical checks.

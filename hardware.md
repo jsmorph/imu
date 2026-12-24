@@ -2,6 +2,8 @@
 
 The [Cessna 172 design](system.md) uses a simulated recorder and desktop replay first.  The [instrument models](simulation.md#instrument-models) use the devices and rates below as reference configurations.  Each IMU drives a separate estimate, with its own accelerometer and gyro biases.  Both estimates report motion at the same fuselage point, even if the selected receiver or IMU changes.
 
+The [system diagram](model/README.md) shows both channels, including the 2 m magnetometer option.  A [PCA9615](https://www.nxp.com/docs/en/data-sheet/PCA9615.pdf) at each end converts the clock and data lines between I²C and differential pairs.  The bench checks include pull-ups, termination, bus timing, interference from nearby currents, and power at the remote boards.
+
 ## Acquisition
 
 | Proposed device | Connection on the NUCLEO-F767ZI | Target rate | Evidence to record |

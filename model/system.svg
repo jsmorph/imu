@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1188" viewBox="0 0 1680 1188" role="img" aria-labelledby="title desc">
+<title id="title">Inertial recorder and desktop replay</title>
+<desc id="desc">Two sensing channels feed one STM32 recorder. Each has a GNSS antenna, MAX-M10S receiver with separate timing pulse, ICM-42688-P inertial unit, and LIS2MDL magnetometer with a differential I²C link. A recorded file separates acquisition from subsequent estimation on a computer. The current simulation uses one inertial unit and one receiver.</desc>
+<defs>
+  <marker id="end" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M1 1 L10 6 L1 11" fill="none" stroke="#293e4e" stroke-width="2"/></marker>
+  <marker id="start" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="12" markerHeight="12" orient="auto"><path d="M11 1 L2 6 L11 11" fill="none" stroke="#293e4e" stroke-width="2"/></marker>
+  <style>
+    text { font-family:Lato, "Liberation Sans", Arial, sans-serif; fill:#172b3a; font-size:20px }
+    .title { font-weight:700; font-size:45px; letter-spacing:-.8px }
+    .subtitle { font-size:22px; fill:#445d6b }
+    .column,.key { font-size:17px; font-weight:700; letter-spacing:1.5px }
+    .column { fill:#476075 }
+    .item { font-size:22px; font-weight:700 }
+    .block { fill:white; stroke:#748998; stroke-width:1.55 }
+    .rec { fill:#f1f5f7; stroke:#354e61; stroke-width:2 }
+    .device { font-size:25px; font-weight:700 }
+    .code { font: bold 20px "Liberation Mono",Consolas,monospace }
+    .note,.signal { font-size:18px; fill:#3e5969 }
+    .signal { font-size:17px }
+    .rule { stroke:#bccbd0; stroke-width:1.5 }
+    .lead,.pulse { fill:none; stroke:#293e4e; stroke-width:2 }
+    .pulse { stroke-dasharray:7 5 }
+    .channelA { fill:#006860 }
+    .channelB { fill:#9a400e }
+    .pinA { stroke:#006860; stroke-width:5 }
+    .pinB { stroke:#af501c; stroke-width:5 }
+    .tint { fill:#e7eff2 }
+    .summary { font-size:19px }
+  </style>
+</defs>
+<rect width="1680" height="1188" fill="#ffffff"/>
+<text x="58" y="79" class="title" text-anchor="start">Inertial recorder and desktop replay</text>
+<text x="60" y="121" class="subtitle" text-anchor="start">Two instrument channels share one capture clock.  A computer processes the recording in measurement order.</text>
+<text x="1620" y="76" class="column" text-anchor="end">CESSNA 172   /   PROPOSED SYSTEM</text>
+<path class="lead" d="M60 151 L1620 151"/>
+<text x="60" y="194" class="column" text-anchor="start">INSTRUMENTS AND LINKS</text>
+<text x="813" y="194" class="column" text-anchor="start">RECORDER</text>
+<text x="1242" y="194" class="column" text-anchor="start">OFFLINE PROCESSING</text>
+<rect x="810" y="222" width="305" height="744" rx="5" class="rec"/>
+<text x="962" y="264" class="device" text-anchor="middle">NUCLEO-F767ZI</text>
+<text x="962" y="294" class="note" text-anchor="middle">STM32F767ZI</text>
+<path class="rule" d="M834 317 L1092 317"/>
+<g id="channel-A">
+<text x="61" y="272" class="key channelA" text-anchor="start">CHANNEL A</text>
+<path class="pinA" d="M60 301 L548 301"/>
+<rect x="60" y="317" width="174" height="76" rx="3" class="block"/>
+<text x="147" y="351" class="item" text-anchor="middle">Antenna A</text>
+<text x="147" y="377" class="note" text-anchor="middle">GNSS · L1</text>
+<path class="lead" d="M242 355 L339 355" marker-end="url(#end)"/>
+<text x="290.5" y="345" class="signal" text-anchor="middle">Coax</text>
+<rect x="347" y="317" width="201" height="76" rx="3" class="block"/>
+<text x="447.5" y="351" class="item" text-anchor="middle">MAX-M10S</text>
+<text x="447.5" y="377" class="note" text-anchor="middle">Receiver · 5 Hz</text>
+<path class="lead" d="M556 340 L803 340" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="679.5" y="330" class="signal" text-anchor="middle">Serial data</text>
+<path class="pulse" d="M556 378 L803 378" marker-end="url(#end)"/>
+<text x="679.5" y="368" class="signal" text-anchor="middle">Time pulse</text>
+<rect x="60" y="414" width="488" height="76" rx="3" class="block"/>
+<text x="81" y="460" class="item" text-anchor="start">ICM-42688-P</text>
+<text x="529" y="459" class="note" text-anchor="end">Gyro and accelerometer · 200 Hz</text>
+<path class="lead" d="M556 437 L803 437" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="679.5" y="427" class="signal" text-anchor="middle">SPI + chip select</text>
+<path class="pulse" d="M556 475 L803 475" marker-end="url(#end)"/>
+<text x="679.5" y="465" class="signal" text-anchor="middle">Data ready</text>
+<rect x="60" y="511" width="174" height="76" rx="3" class="block"/>
+<text x="147" y="545" class="item" text-anchor="middle">LIS2MDL</text>
+<text x="147" y="571" class="note" text-anchor="middle">Field · 20 Hz</text>
+<rect x="305" y="523" width="115" height="52" rx="3" class="block"/>
+<text x="362.5" y="556" class="code" text-anchor="middle">PCA9615</text>
+<rect x="575" y="523" width="115" height="52" rx="3" class="block"/>
+<text x="632.5" y="556" class="code" text-anchor="middle">PCA9615</text>
+<path class="lead" d="M242 549 L297 549" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="269.5" y="539" class="signal" text-anchor="middle">I²C</text>
+<path class="lead" d="M428 549 L567 549" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="497.5" y="539" class="signal" text-anchor="middle">Differential</text>
+<path class="lead" d="M698 549 L803 549" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="750.5" y="539" class="signal" text-anchor="middle">I²C</text>
+<path class="pinA" d="M810 330 L810 350"/>
+<text x="837" y="347" class="code" text-anchor="start">UART4</text>
+<text x="1090" y="346" class="note" text-anchor="end">GNSS A</text>
+<path class="pinA" d="M810 368 L810 388"/>
+<text x="837" y="385" class="code" text-anchor="start">TIM2 CH1</text>
+<text x="1090" y="384" class="note" text-anchor="end">Pulse A</text>
+<path class="pinA" d="M810 427 L810 447"/>
+<text x="837" y="444" class="code" text-anchor="start">SPI4</text>
+<text x="1090" y="443" class="note" text-anchor="end">IMU A</text>
+<path class="pinA" d="M810 465 L810 485"/>
+<text x="837" y="482" class="code" text-anchor="start">PE3</text>
+<text x="1090" y="481" class="note" text-anchor="end">Interrupt A</text>
+<path class="pinA" d="M810 539 L810 559"/>
+<text x="837" y="556" class="code" text-anchor="start">I²C1</text>
+<text x="1090" y="555" class="note" text-anchor="end">Magnetometer A</text>
+</g>
+<g id="channel-B">
+<text x="61" y="642" class="key channelB" text-anchor="start">CHANNEL B</text>
+<path class="pinB" d="M60 656 L548 656"/>
+<rect x="60" y="672" width="174" height="76" rx="3" class="block"/>
+<text x="147" y="706" class="item" text-anchor="middle">Antenna B</text>
+<text x="147" y="732" class="note" text-anchor="middle">GNSS · L1</text>
+<path class="lead" d="M242 710 L339 710" marker-end="url(#end)"/>
+<text x="290.5" y="700" class="signal" text-anchor="middle">Coax</text>
+<rect x="347" y="672" width="201" height="76" rx="3" class="block"/>
+<text x="447.5" y="706" class="item" text-anchor="middle">MAX-M10S</text>
+<text x="447.5" y="732" class="note" text-anchor="middle">Receiver · 5 Hz</text>
+<path class="lead" d="M556 695 L803 695" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="679.5" y="685" class="signal" text-anchor="middle">Serial data</text>
+<path class="pulse" d="M556 733 L803 733" marker-end="url(#end)"/>
+<text x="679.5" y="723" class="signal" text-anchor="middle">Time pulse</text>
+<rect x="60" y="769" width="488" height="76" rx="3" class="block"/>
+<text x="81" y="815" class="item" text-anchor="start">ICM-42688-P</text>
+<text x="529" y="814" class="note" text-anchor="end">Gyro and accelerometer · 200 Hz</text>
+<path class="lead" d="M556 792 L803 792" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="679.5" y="782" class="signal" text-anchor="middle">SPI + chip select</text>
+<path class="pulse" d="M556 830 L803 830" marker-end="url(#end)"/>
+<text x="679.5" y="820" class="signal" text-anchor="middle">Data ready</text>
+<rect x="60" y="866" width="174" height="76" rx="3" class="block"/>
+<text x="147" y="900" class="item" text-anchor="middle">LIS2MDL</text>
+<text x="147" y="926" class="note" text-anchor="middle">Field · 20 Hz</text>
+<rect x="305" y="878" width="115" height="52" rx="3" class="block"/>
+<text x="362.5" y="911" class="code" text-anchor="middle">PCA9615</text>
+<rect x="575" y="878" width="115" height="52" rx="3" class="block"/>
+<text x="632.5" y="911" class="code" text-anchor="middle">PCA9615</text>
+<path class="lead" d="M242 904 L297 904" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="269.5" y="894" class="signal" text-anchor="middle">I²C</text>
+<path class="lead" d="M428 904 L567 904" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="497.5" y="894" class="signal" text-anchor="middle">Differential</text>
+<path class="lead" d="M698 904 L803 904" marker-start="url(#start)" marker-end="url(#end)"/>
+<text x="750.5" y="894" class="signal" text-anchor="middle">I²C</text>
+<path class="pinB" d="M810 685 L810 705"/>
+<text x="837" y="702" class="code" text-anchor="start">USART6</text>
+<text x="1090" y="701" class="note" text-anchor="end">GNSS B</text>
+<path class="pinB" d="M810 723 L810 743"/>
+<text x="837" y="740" class="code" text-anchor="start">TIM2 CH3</text>
+<text x="1090" y="739" class="note" text-anchor="end">Pulse B</text>
+<path class="pinB" d="M810 782 L810 802"/>
+<text x="837" y="799" class="code" text-anchor="start">SPI5</text>
+<text x="1090" y="798" class="note" text-anchor="end">IMU B</text>
+<path class="pinB" d="M810 820 L810 840"/>
+<text x="837" y="837" class="code" text-anchor="start">PF10</text>
+<text x="1090" y="836" class="note" text-anchor="end">Interrupt B</text>
+<path class="pinB" d="M810 894 L810 914"/>
+<text x="837" y="911" class="code" text-anchor="start">I²C2</text>
+<text x="1090" y="910" class="note" text-anchor="end">Magnetometer B</text>
+</g>
+<path class="rule" d="M834 619 L1092 619"/>
+<rect x="1242" y="222" width="378" height="160" rx="3" class="block"/>
+<text x="1266" y="259" class="device" text-anchor="start">Time-stamped recording</text>
+<text x="1266" y="294" class="note" text-anchor="start">Source and restart identifier</text>
+<text x="1266" y="324" class="note" text-anchor="start">Capture and arrival times</text>
+<text x="1266" y="354" class="note" text-anchor="start">Device bytes and status</text>
+<path class="lead" d="M1124 303 L1234 303" marker-end="url(#end)"/>
+<text x="1179" y="293" class="signal" text-anchor="middle">Log</text>
+<path class="lead" d="M1431 390 L1431 429" marker-end="url(#end)"/>
+<rect x="1242" y="437" width="378" height="128" rx="3" class="block"/>
+<text x="1266" y="476" class="device" text-anchor="start">Decode and align</text>
+<text x="1266" y="510" class="note" text-anchor="start">Match receiver, boot, and epoch.</text>
+<text x="1266" y="538" class="note" text-anchor="start">Close each epoch after 250 ms.</text>
+<path class="lead" d="M1431 573 L1431 612" marker-end="url(#end)"/>
+<rect x="1242" y="620" width="378" height="160" rx="3" class="block"/>
+<text x="1266" y="658" class="device" text-anchor="start">LeanExe filter</text>
+<text x="1266" y="693" class="note" text-anchor="start">Predict from inertial samples.</text>
+<text x="1266" y="723" class="note" text-anchor="start">Check the velocity correction.</text>
+<text x="1266" y="753" class="note" text-anchor="start">Apply the update or retain the prior.</text>
+<path class="lead" d="M1431 788 L1431 827" marker-end="url(#end)"/>
+<rect x="1242" y="835" width="378" height="131" rx="3" class="rec"/>
+<text x="1266" y="873" class="device" text-anchor="start">100 Hz estimate</text>
+<text x="1266" y="909" class="note" text-anchor="start">Position, velocity, attitude, biases,</text>
+<text x="1266" y="937" class="note" text-anchor="start">covariance, and decision history</text>
+<path class="lead" d="M60 1003 L1620 1003"/>
+<text x="60" y="1047" class="column" text-anchor="start">HARDWARE SCOPE</text>
+<text x="60" y="1084" class="summary" text-anchor="start">The 2 m magnetometer links use differential I²C.  The drawing shows</text>
+<text x="60" y="1114" class="summary" text-anchor="start">signal paths.  Each branch also requires regulated power and a return.</text>
+<text x="60" y="1144" class="summary" text-anchor="start">Dashed arrows indicate timing pulses and data-ready interrupts.</text>
+<text x="810" y="1047" class="column" text-anchor="start">CURRENT SIMULATION</text>
+<text x="810" y="1084" class="summary" text-anchor="start">The roll trial uses one inertial unit and one GNSS receiver.  Synthetic samples</text>
+<text x="810" y="1114" class="summary" text-anchor="start">and UBX packets supply the inputs.  Dual estimates, magnetic correction,</text>
+<text x="810" y="1144" class="summary" text-anchor="start">and automatic source selection are planned.</text>
+</svg>
