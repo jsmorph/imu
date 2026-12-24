@@ -127,6 +127,13 @@ The [timing tests](checks/schedule.mjs) compare decisions using the entire recor
 python3 -B checks/roll.py | node checks/schedule.mjs
 ```
 
+The [deadline comparison](checks/Deadline.lean) runs the [Lean rule](Imu/Deadline.lean) on the packets decoded by the host.  The host and Lean agreed on the decision and, for eligible observations, both source packet indices.  The cases vary arrival and recording times at the window boundaries, packet order across the week change, duplicate messages, validity flags, receiver, boot, and week.  This test shares the decoder and checks selected inputs.  The Lean proof covers the decision rule on decoded records.
+
+```sh
+lake build Imu.Deadline
+python3 -B checks/roll.py | node checks/schedule.mjs --cases | lake env lean --run checks/Deadline.lean
+```
+
 | Trial event | Expected result |
 |---|---|
 | A right-wing velocity fix for 2.000 s finishes arriving at 2.220 s, after the 2.200 s measurement epoch. | At 2.250 s the update uses the 2.000 s prediction.  The next prediction includes the correction and the covariance reset. |

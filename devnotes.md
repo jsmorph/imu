@@ -195,6 +195,8 @@ The [trial results](simulation.md#recursive-results) separate two discrepancies.
 
 We asked exaspec to compare a one-pass [packet accumulator](Imu/Deadline.lean) with a count of matching records on the inclusive interval.  Lean proves both directions of eligibility and stability under later arrivals.  The theorem assumes decoded packets, exact times, and a fixed mapping from each key to one epoch.  Counting occurrences keeps two identical copies from passing as a single record.
 
+We [compared the host decision with Lean](checks/Deadline.lean) using both message types at the measurement time, the deadline, and the neighboring microseconds outside the window.  We also varied the recording cutoff and packet identity.  The test compares the indices of both packets for each accepted pair, since a wrong association can preserve the decision.
+
 The directory guides link each program with its host, its tests, and the [proof index](algorithms.md#verification).  The root guide gives the two runnable examples.  The detailed algorithms and the numerical assumptions now share one [reference](algorithms.md).
 
 ### Instrument connections

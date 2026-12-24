@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {decode} from "../host/ubx.mjs";
 import {schedule} from "../host/schedule.mjs";
 
 const log = JSON.parse(readFileSync(0, "utf8"));
@@ -67,3 +68,55 @@ assert.equal(withCopy(deadline).reason, "duplicate-sample");
 assert.deepEqual(withCopy(deadline+1), original.sample(t));
 assert.equal(schedule({...log, samples: log.samples.filter(s => s !== sample)})
   .sample(t).reason, "missing-sample");
+
+function invalid(p) {
+  const bytes = Buffer.from(p.ubx, "hex");
+  const isPvt = bytes[3] === 7;
+  bytes[6 + (isPvt ? 21 : 6)] = 0;
+  let a = 0, b = 0;
+  for (const x of bytes.subarray(2, -2)) {
+    a = (a + x) & 255;
+    b = (b + a) & 255;
+  }
+  bytes.set([a, b], bytes.length - 2);
+  return {...p, ubx: bytes.toString("hex")};
+}
+
+function deadlineTrials() {
+  const trials = [];
+  function compare(packets, through = deadline + 1, target = first) {
+    const measured = target.measuredUs;
+    const obs = schedule({...log, packets, samples: [], recordedThroughUs: through}).observation(measured);
+    const status = !obs.reason ? "eligible" : obs.reason === "pending" ? "pending" : "withheld";
+    const {receiver, boot} = log.gnss;
+    const key = {receiver, boot, week: target.week, tow: target.towMs};
+    const records = packets.map(({ubx, receiver, boot, week, receivedUs}, data) => {
+      const {type, valid, towMs, error} = decode(ubx);
+      assert.equal(error, undefined);
+      return {key: {receiver, boot, week, tow: towMs}, kind: type, valid, arrival: receivedUs, data};
+    });
+    trials.push({epoch: {key, t: measured, delay: deadline - t, through}, records,
+                 status, packets: status === "eligible" ? obs.packets : []});
+  }
+  const [pvt, cov] = first.packets.map(i => log.packets[i]);
+  const arrivals = [t - 1, t, deadline, deadline + 1];
+  for (const through of [deadline - 1, deadline, deadline + 1])
+    for (const u of arrivals) for (const v of arrivals)
+      compare([{...pvt, receivedUs: u}, {...cov, receivedUs: v}], through);
+  for (const [p, q] of [[pvt, cov], [cov, pvt]]) {
+    compare([p]);
+    compare([invalid(p), q]);
+    for (const receivedUs of arrivals) compare([p, q, {...p, receivedUs}]);
+    for (const tag of [{receiver: "B"}, {boot: 2}, {week: next.week}]) {
+      compare([{...p, ...tag}, q]);
+      compare([{...p, ...tag}, q, p]);
+    }
+  }
+  for (const target of [first, next]) {
+    compare(log.packets, log.recordedThroughUs, target);
+    compare(log.packets.slice().reverse(), log.recordedThroughUs, target);
+  }
+  return trials;
+}
+
+if (process.argv[2] === "--cases") console.log(JSON.stringify(deadlineTrials()));
