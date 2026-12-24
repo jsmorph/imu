@@ -1,0 +1,35 @@
+# Hardware and measurement plan
+
+The proposed prototype carries two IMUs, two GNSS receivers, and two magnetometers on one rigid body.  Each IMU drives a separate estimate with its own accelerometer and gyro biases.  Both estimates refer to the same surveyed point, even if the selected receiver or IMU changes.  A field test needs an independent reference at that point and a common clock.
+
+## Acquisition
+
+| Proposed device | Connection on the NUCLEO-F767ZI | Target rate | Evidence to record |
+|---|---|---:|---|
+| Two [ICM-42688-P units](https://www.invensense.tdk.com/en-us/products/6-axis/icm-42688-p) | SPI4 and SPI5, separate data-ready lines | 200 Hz each | Raw readings, scale, axis mapping, device time, capture time, temperature, gaps, and clipping |
+| Two [MAX-M10S receivers](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf) | UART4 and USART6, pulse inputs on TIM2 channels 1 and 3 | 5 Hz each | Receiver identity, time of observation, time of arrival, fix status, covariance, and antenna offset |
+| Two [LIS2MDL magnetometers](https://www.st.com/resource/en/datasheet/lis2mdl.pdf) | I²C1 and I²C2 | 20 Hz each | Raw field vectors, calibration version, mounting rotation, and current draw of nearby loads |
+
+The [board manual, table 21](https://www.st.com/resource/en/user_manual/dm00244518-stm32-nucleo144-boards-mb1137-stmicroelectronics.pdf#page=70) identifies the header pins for the MB1137 board.  The proposed serial links leave USART3 available for diagnostics.  The bench checks include the board revision, pin functions, solder bridges, signal levels, and timing under simultaneous transfers.  The placement plan keeps SPI connections short and uses coaxial cable to reach the GNSS antennas.
+
+The MAX-M10S [rate table](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf#page=4) lists a 3 Hz maximum for the default GPS, Galileo, and BeiDou B1I combination at normal performance.  GPS with Galileo supports the proposed 5 Hz rate.  Each recording needs the receiver configuration, firmware version, and measured distribution of intervals between fixes.
+
+## From a receiver to an observation
+
+In the [M10 interface description](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=109), UBX-NAV-PVT reports north, east, and down velocity in millimeters per second.  The host converts each component to meters per second and retains the original signed integers.  The same component names in UBX-NAV-VELNED use centimeters per second.  A decoder must identify the message type before applying a scale.
+
+[UBX-NAV-COV](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=103) supplies separate symmetric position and velocity covariance matrices.  Each has its own validity flag.  A velocity observation needs the matching receiver and measurement epoch, a valid velocity covariance, and a check of the matrix before use.  A joint position and velocity update would also require a model of the correlations between those two blocks.
+
+The host must distinguish the receiver's measurement epoch, the capture of a pulse edge, and the arrival of a packet.  [UBX-TIM-TP](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=138) describes the next pulse.  Reconstructing the observation time requires the receiver's week and time of week, the pulse history, and the local timer.  A receiver restart or counter wrap must preserve the distinction between observations on either side of the change.
+
+## Timing and memory
+
+The proposed [STM32F767ZI](https://www.st.com/en/microcontrollers-microprocessors/stm32f767zi.html) supports double precision.  At 216 MHz a 5 ms sampling interval permits 1,080,000 cycles for both filters, transfers, and logging.  The [LeanExe board startup code](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/board.S#L26-L29) keeps the 16 MHz reset clock, which permits 80,000 cycles over the same interval.  A timing record needs the configured clock and the longest observed execution under concurrent traffic.
+
+The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/link.ld) places global data and stacks in 128 KiB of tightly coupled memory.  One 64 KiB page of translated memory plus the default 32 KiB stack, 4 KiB exception stack, and 4 KiB guard leaves at most 24 KiB there for other data and alignment.  Two pages would require a different placement.  A target build needs the link map, maximum live allocation, stack usage, and a count of missed samples.
+
+## Field tests
+
+A surveyed stationary turn checks the sign and scale of the antenna correction.  Reversing the turn changes the sign of the predicted antenna velocity.  Repeating it with both receivers tests whether the two corrected results refer to the same pivot.  The uncertainty model must account for time alignment, gyro noise, and survey error, including correlations when the same gyro reading also drives prediction.
+
+The proposed fault tests include a field rotation that preserves magnetic strength and dip, a silent IMU, and a GNSS outage during a turn.  Each run records the selected sources, the age of the last observation, the estimated uncertainty, and the error against the reference.  A shared magnetic disturbance can leave both compasses in agreement.  The acceptance criteria for heading, position, and maximum outage duration depend on the intended platform.

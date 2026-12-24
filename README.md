@@ -10,4 +10,4 @@ The predicted antenna velocity is `v + R ((ω − b) × r)`.  The vector `r` run
 
 ## Development
 
-The first milestone covers the three-axis velocity update, its proofs, and replay of timestamped measurements.  LeanExe compiles the estimator code.  The host handles sensor data and calls the compiled functions.  The [development notes](devnotes.md) record the tests and their limits.
+The first milestone covers the three-axis velocity update, its proofs, and replay of timestamped measurements.  LeanExe compiles the estimator code.  The host handles sensor data and calls the compiled functions.  The [development notes](devnotes.md) record the tests and their limits.  The [hardware and measurement plan](hardware.md) covers acquisition, clocks, memory, and field tests.
