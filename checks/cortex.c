@@ -43,13 +43,14 @@ static int compare(word p, const word **data) {
 static int check(const word **data) {
     const word *input = *data;
     word args[8], l, h;
-    unsigned int i, j;
+    unsigned int i, j, remaining = 258;
     binary64 threshold, lo, hi;
     threshold.bits = *input++;
     for (i = 0; i < 8; i++) {
         word n = *input++;
         unsigned int base;
-        if (n > 225) return 1;
+        if (n > remaining) return 1;
+        remaining -= (unsigned int)n;
         args[i] = lxf_alloc(8 * (n + 1));
         if (lx_status || (args[i] & 7) || args[i] >= 65536) return 2;
         base = (unsigned int)(args[i] / 8);

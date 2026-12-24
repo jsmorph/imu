@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from fixture import frame, turn_recording
-from run import bits, verify
+from run import bits, recorded_turn, verify
 
 
 def replay(log):
@@ -35,19 +35,14 @@ class Replay(unittest.TestCase):
         self.assertEqual(out["discarded"], [])
         self.assertEqual(out["epochs"][0]["delaysUs"], [220000, 20000])
         self.assertEqual(out["epochs"][1]["delaysUs"], [15000, 28000])
-        nn, ne, nd, ee, ed, dd = struct.unpack("<6f", struct.pack(
-            "<6f", .0064, .0005, -.0002, .0064, .0001, .0144))
-        noise = [nn, ne, nd, ne, ee, ed, nd, ed, dd]
-        truth = [[-126, 942, 0], [172, -935, 0]]
-        for p, obs, mm in zip(log["predictions"], out["epochs"], truth, strict=True):
+        for (name, mm, args, threshold), obs in zip(recorded_turn(log), out["epochs"], strict=True):
+            self.assertEqual(obs["receiver"], name)
             self.assertEqual(obs["reason"], "accepted")
             self.assertEqual(obs["mmPerSec"], mm)
             r = obs["result"]
-            args = [p[k] for k in ("v", "R", "g", "b")] + [
-                log["mounts"][p["receiver"]], [v/1000 for v in mm], p["prior"], noise]
             result = (r["status"], r["verdict"], bits(r["lo"]), bits(r["hi"]),
                       list(map(bits, r["lower"])), list(map(bits, r["upper"])))
-            verify(args, p["threshold"], result, (0, 1))
+            verify(args, threshold, result, (0, 1))
 
         log["packets"].reverse()
         self.assertEqual(replay(log), out)

@@ -8,6 +8,7 @@ import struct
 import sys
 import subprocess
 from fractions import Fraction
+from pathlib import Path
 
 from reference import matrix, mul, reference, transpose
 
@@ -38,11 +39,26 @@ def turn():
             [-.08*rate, .6*rate, 0], p, noise]
 
 
+def recorded_turn(log):
+    nn, ne, nd, ee, ed, dd = struct.unpack("<6f", struct.pack(
+        "<6f", .0064, .0005, -.0002, .0064, .0001, .0144))
+    noise = [nn, ne, nd, ne, ee, ed, nd, ed, dd]
+    velocity = {"A": [-126, 942, 0], "B": [172, -935, 0]}
+    for p in log["predictions"]:
+        receiver = p["receiver"]
+        mm = velocity[receiver]
+        args = [p[k] for k in ("v", "R", "g", "b")] + [
+            log["mounts"][receiver], [v/1000 for v in mm], p["prior"], noise]
+        yield receiver, mm, args, p["threshold"]
+
+
 def cases():
     a = turn()
     yield "stationary turn", a, 16.266, (0, 1)
     yield "offset omitted", a[:4] + [[0, 0, 0]] + a[5:], 16.266, (0, 2)
-    yield "millimetres per second", a[:5] + [[-.126, .942, .001]] + a[6:], 16.266, (0, 1)
+    example = json.loads(Path("examples/turn.json").read_text())
+    for receiver, _, args, threshold in recorded_turn(example):
+        yield f"recorded turn {receiver}", args, threshold, (0, 1)
 
     b = [[2, -1, 3], [0, 0, 1, 1, 0, 0, 0, 1, 0], [.26, -.3, .1], [.01, 0, -.05],
          [-.6, .08, -.15], [2.1, -1.18, 3.04], dense(15), dense(3)]

@@ -28,7 +28,7 @@ The host must distinguish the receiver's measurement epoch, the capture of a pul
 
 The proposed [STM32F767ZI](https://www.st.com/en/microcontrollers-microprocessors/stm32f767zi.html) supports double precision.  At 216 MHz a 5 ms sampling interval permits 1,080,000 cycles for both filters, transfers, and logging.  The [LeanExe board startup code](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/board.S#L26-L29) keeps the 16 MHz reset clock, which permits 80,000 cycles over the same interval.  A timing record needs the configured clock and the longest observed execution under concurrent traffic.
 
-The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/link.ld) places global data and stacks in 128 KiB of tightly coupled memory.  The [test image](checks/cortex.sh) reserves 108 KiB there, leaving 20 KiB.  Its flash image occupies 194,048 bytes, including the test vectors, startup code, and initial values of writable data.
+The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/link.ld) places global data and stacks in 128 KiB of tightly coupled memory.  The [test image](checks/cortex.sh) reserves 108 KiB there, leaving 20 KiB.  Its flash image occupies 200,136 bytes, including the test vectors, startup code, and initial values of writable data.
 
 | NUCLEO-F767ZI section | Bytes | Contents |
 |---|---:|---|
