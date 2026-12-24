@@ -189,7 +189,7 @@ The [trial results](simulation.md#recursive-results) separate two discrepancies.
 - [x] Exercise a duplicate at the deadline, a late fix, an outlier, recovery, and loss of an inertial sample.
 - [x] Refine the independent quadrature and the prediction interval separately.
 - [x] Prove the eligibility rule for a closed epoch.
-- [ ] Prove the continuous comparison equations.
+- [x] Prove the continuous comparison equations.
 
 ### Decisions at the recording deadline
 
@@ -200,3 +200,7 @@ The directory guides link each program with its host, its tests, and the [proof 
 ### Instrument connections
 
 The [signal diagram](model/system.svg) follows the proposed short SPI runs, coaxial antenna feeds, and separate differential links to the magnetometers.  I checked the proposed MCU ports against the [MB1137 header table](https://www.st.com/resource/en/user_manual/dm00244518-stm32-nucleo144-boards-mb1137-stmicroelectronics.pdf#page=70).  The board revision, alternate functions, jumpers, pull-ups, and power distribution require physical checks.
+
+### Continuous reference for the roll
+
+The [variance comparison](simulation.md#continuous-covariance-comparison) found a smaller east-position variance in the sampled calculation than in the continuous reference.  To check the reference, we used exaspec to [derive the integral solution](Imu/Continuous.lean) from a differentiable rotation, fixed bias errors, and zero nominal acceleration.  Lean checked the initial values, derivatives, and uniqueness.  The sampled calculation still needs a separate bound for the integration error.

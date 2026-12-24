@@ -169,6 +169,8 @@ h(t)&=h(0)-M_0(t)\delta b_g,\qquad \delta\theta(t)=R(t)^\top h(t),\\
 \end{aligned}
 ```
 
+The [continuous solution](Imu/Continuous.lean) has the prescribed initial value and satisfies all 15 linear error equations.  The Lean proof derives the moment derivatives and proves uniqueness for a differentiable attitude with $R^\top R=I$ and $\dot R=R[u]_\times$, where $u$ is the body rate.  Expressing the velocity equation in terms of specific force also uses $\det R=1$.  The proof covers exact real integrals.  Quadrature and comparison with the sampled filter are numerical tests.
+
 Applying these equations to each basis vector gives the transition $\Phi$ at four seconds.  The reference covariance is $\Phi P_0\Phi^\top$.  For each entry the test divides the difference between stored and reference covariances by the corresponding reference standard deviations.  Doubling the Simpson quadrature from 2,048 to 4,096 subintervals changed the scaled reference entries by at most $4.2\times10^{-15}$.  This checks convergence numerically.
 
 | Sample rate (Hz) | Largest absolute scaled difference | Relative east-position variance difference |

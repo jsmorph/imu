@@ -124,6 +124,7 @@ We used [exaspec](https://exaspec.com) to derive the observation matrix, prove t
 |---|---|
 | For a fixed epoch and decoded packets, the deadline rule uses exactly one valid packet of each type and ignores later arrivals. | [Eligibility and stability](Imu/Deadline.lean) |
 | Linearizing specific force and the relative rotation rate gives the velocity, attitude, and bias blocks of $F$ for the flat frame. | [Prediction derivatives](Imu/Dynamics.lean) |
+| Under zero nominal acceleration and constant bias errors, the integral solution of the flat-frame error equations exists and is unique. | [Continuous transition](Imu/Continuous.lean) |
 | For every correction $d$ and direction $h$, including the zero correction, the derivative of the local quaternion logarithm after reset is $J_r(d)h$.  The exact reset preserves positive definiteness for $\lVert d\rVert<2\pi$. | [Quaternion derivative](Imu/Reset.lean), [rotation matrices](Imu/ResetRotation.lean), and [reset covariance](Imu/ResetCovariance.lean) |
 | A moving antenna adds its rotated local velocity to the fixed-offset prediction.  One velocity measurement can also result from a rigid aircraft with a different fuselage velocity. | [Wing motion and the analytic trial](Imu/Wing.lean) |
 | Differentiating the antenna position gives $h$ under the stated angular-rate assumption.  The observation matrix gives its derivative with respect to the state errors. | [Rigid-body motion](Imu/Geometry.lean) and [observation matrix](Imu/ObservationModel.lean) |
