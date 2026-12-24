@@ -165,7 +165,7 @@ theorem gain_unique {S : Mat m m} {C : Mat n m} {K : Mat n m} (hu : IsUnit S.det
     (hK : K * S = C) : K = gain C S := by
   rw [gain, ← hK, Matrix.mul_assoc, mul_nonsing_inv _ hu, Matrix.mul_one]
 
-/-- Three-pivot form for `m` observations: after `m` positive pivots of the joint matrix of
+/-- After `m` positive pivots of the joint matrix of
 symmetric `S` and `P`, `S` is positive definite, the gain solves `K S = C`, the accumulated
 distance is `eᵀ S⁻¹ e`, the trailing right side is `K e`, and the trailing block is
 `P - K Cᵀ`. -/
