@@ -26,7 +26,15 @@ The host must distinguish the receiver's measurement epoch, the capture of a pul
 
 The proposed [STM32F767ZI](https://www.st.com/en/microcontrollers-microprocessors/stm32f767zi.html) supports double precision.  At 216 MHz a 5 ms sampling interval permits 1,080,000 cycles for both filters, transfers, and logging.  The [LeanExe board startup code](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/board.S#L26-L29) keeps the 16 MHz reset clock, which permits 80,000 cycles over the same interval.  A timing record needs the configured clock and the longest observed execution under concurrent traffic.
 
-The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/link.ld) places global data and stacks in 128 KiB of tightly coupled memory.  One 64 KiB page of translated memory plus the default 32 KiB stack, 4 KiB exception stack, and 4 KiB guard leaves at most 24 KiB there for other data and alignment.  Two pages would require a different placement.  A target build needs the link map, maximum live allocation, stack usage, and a count of missed samples.
+The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/link.ld) places global data and stacks in 128 KiB of tightly coupled memory.  The [test image](checks/cortex.sh) reserves 108 KiB there, leaving 20 KiB.  Its flash image occupies 194,048 bytes, including the test vectors, startup code, and initial values of writable data.
+
+| NUCLEO-F767ZI section | Bytes | Contents |
+|---|---:|---|
+| `.data` | 136 | Initialized globals |
+| `.bss` | 65,640 | One 65,536-byte page and other zero-initialized globals |
+| `.stack` | 44,816 | 32 KiB main stack, 4 KiB exception stack, 4 KiB guard, and alignment |
+
+The [test driver](checks/cortex.c) ran under QEMU on the MPS2-AN500 Cortex-M7 model.  The stack fill pattern changed over 1,568 bytes, equal to the static bound for `main` on both builds.  The final heap top after the test sequence was 33,184 bytes.  A physical run on the NUCLEO-F767ZI remains outstanding.  Scheduling the updates requires measurements of cycle counts, allocation, stack use, and missed samples on the board with the sensors active.
 
 ## Field tests
 

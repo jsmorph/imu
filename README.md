@@ -33,4 +33,4 @@ lake exe cache get
 make test
 ```
 
-The test audits the axioms used by the project, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The [development notes](devnotes.md) describe the exaspec requests and the optional CompCert test.  The [hardware and measurement plan](hardware.md) covers acquisition, timing, and field tests.  Prediction, attitude reset, sensor selection, and physical measurements remain separate stages.
+The test audits the axioms used by the project, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The [development notes](devnotes.md) describe the exaspec requests and the optional CompCert tests.  The velocity program matched WebAssembly bit for bit on AArch64 and on an emulated Cortex-M7 for the [test cases](checks/run.py).  The [hardware and measurement plan](hardware.md) covers acquisition, timing, and field tests.  Prediction, attitude reset, sensor selection, and physical measurements remain separate stages.
