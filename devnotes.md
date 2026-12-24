@@ -77,3 +77,14 @@ The receiver supplies the velocity covariance.  Separate contributions from gyro
 - [x] Compare both recorded updates with the exact calculation, Lean, WebAssembly, AArch64, and an emulated Cortex-M7.
 - [ ] Measure latency and memory on the instrument during concurrent acquisition.
 - [ ] Estimate the missing contributions to measurement covariance from recorded data.
+
+### Review before recursive replay
+
+The [velocity review](review.md) covers the calculation at [revision 580ad56](https://github.com/jsmorph/imu/tree/580ad5649f30111d03d868710ff2de00565ba4b0).  I repeated the axiom audit, kernel replay, file checks, host tests, and AArch64 comparison.  The [review cases](checks/review.py) compare the wing observations and the covariance example with the exact calculation.  The bad clock and reflected frame exercise assumptions that the version 1 format assigns to the recording producer.
+
+- [x] Check the decoder against the [MAX-M10S firmware](hardware.md#from-a-receiver-to-an-observation).
+- [x] Test the consequences of motion relative to the fuselage and rounding a positive covariance.
+- [x] Measure the instructions for one correction independently of the emulator's speed.
+- [ ] Establish a bound for the covariance used by the next prediction after attitude reset.
+
+The [instruction count](review.md#execution-cost) changed the order of the work.  We will simulate a Cessna 172 recorder, then replay the sensor streams on a computer.  Real-time estimation on the aircraft remains a later target.  The review used synthetic data and an emulated processor.

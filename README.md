@@ -4,6 +4,8 @@ The [velocity update](Imu/Velocity.lean) implements the measurement step of an e
 
 The [proposed instrument](hardware.md) carries two inertial measurement units (IMUs), two GNSS receivers, and two magnetometers.  Both antennas move with the body, but each measures the velocity at its own location.  The [replay](replay.mjs) selects one receiver per epoch and starts each update from a recorded prediction.  A recursive filter still needs to apply the corrections to the nominal state, change the attitude error coordinates, and predict the next state from IMU samples.
 
+The [design review](review.md) tests a roll with wing antennas, an extreme covariance ratio, and the replay's clock assumptions.  It also measures the compiled update's instruction count in an emulated Cortex-M7.  The next stage uses simulated recordings and replay on a computer.
+
 ## Stationary turn
 
 The [example recording](examples/turn.json) simulates a clockwise turn at 90°/s about a stationary point.  At the first epoch the body is level and points north.  Antenna A sits 0.60 m forward, 0.08 m to the right, and 0.15 m above the pivot.  In this turn it moves about 0.94 m/s east and 0.13 m/s south.  Its velocity packet arrives 220 ms after the measurement, 20 ms after the next prediction epoch.
