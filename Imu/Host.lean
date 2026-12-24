@@ -183,10 +183,10 @@ theorem velocity_index (k : Nat)
   exact key _ h rfl
 
 /-- The conclusions of `hostCall_initial` for any ready store of `compiled.module` whose heap has
-`top` 4096 and no free block and whose cap is 65,535 pages. -/
-theorem hostCall_start {heap : Heap} {store : Store Unit}
+`top` 4096 and no free block and whose cap permits at least one page. -/
+theorem hostCall_start {heap : Heap} {store : Store Unit} {cap : ℕ}
     (hR : Ready compiled.module compiled.tables heap store) (htop : heap.top.toNat = 4096)
-    (hfree : heap.free = []) (hcap : store.memoryCap compiled.module 0 = 65535)
+    (hfree : heap.free = []) (hcap : store.memoryCap compiled.module 0 = cap) (hpos : 0 < cap)
     (v R g b r z prior noise : Array Float) (t : Float)
     (hsize : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
       noise.size ≤ 258) :
@@ -200,7 +200,7 @@ theorem hostCall_start {heap : Heap} {store : Store Unit}
       out.1.top.toNat = 4544 + 8 * (v.size + R.size + g.size + b.size + r.size + z.size +
         prior.size + noise.size) ∧
       out.1.top.toNat ≤ 6608 ∧
-      out.2.1.memoryCap compiled.module 0 = 65535 ∧
+      out.2.1.memoryCap compiled.module 0 = cap ∧
       out.1.Within out.2.1 compiled.module 57280 := by
   intro out
   have hb : blockBytes [v, R, g, b, r, z, prior, noise] =
@@ -216,7 +216,7 @@ theorem hostCall_start {heap : Heap} {store : Store Unit}
   have hTop := (placeAll_bump [v, R, g, b, r, z, prior, noise] (store := store) hfree
     (by rw [htop, hb]; omega)).1
   rw [htop, hb] at hTop
-  have hCap : out.2.1.memoryCap compiled.module 0 = 65535 :=
+  have hCap : out.2.1.memoryCap compiled.module 0 = cap :=
     (Verified.Examples.HostArrays.memoryCap_congr hPlaced.caps _ 0).trans hcap
   have hTop' : out.1.top.toNat = 4544 + 8 * (v.size + R.size + g.size + b.size + r.size +
       z.size + prior.size + noise.size) := by
@@ -250,12 +250,13 @@ theorem hostCall_initial (v R g b r z prior noise : Array Float) (t : Float)
       out.1.top.toNat ≤ 6608 ∧
       out.2.1.memoryCap compiled.module 0 = 65535 ∧
       out.1.Within out.2.1 compiled.module 57280 :=
-  hostCall_start velocity_ready initial_top initial_free initial_cap v R g b r z prior noise t hsize
+  hostCall_start velocity_ready initial_top initial_free initial_cap (by decide)
+    v R g b r z prior noise t hsize
 
 /-- The call of the export `velocity` on the arguments that `hostCall_start` places. -/
-theorem hostCall_start_runs {heap : Heap} {store : Store Unit}
+theorem hostCall_start_runs {heap : Heap} {store : Store Unit} {cap : ℕ}
     (hR : Ready compiled.module compiled.tables heap store) (htop : heap.top.toNat = 4096)
-    (hfree : heap.free = []) (hcap : store.memoryCap compiled.module 0 = 65535)
+    (hfree : heap.free = []) (hcap : store.memoryCap compiled.module 0 = cap) (hpos : 0 < cap)
     (env : HostEnv Unit) (v R g b r z prior noise : Array Float) (t : Float)
     (hsize : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
       noise.size ≤ 258) :
@@ -269,7 +270,7 @@ theorem hostCall_start_runs {heap : Heap} {store : Store Unit}
           (posterior R g b r prior noise).PosDef) := by
   intro out
   obtain ⟨hReady, hArgs, hMoves, hFits, -, hTop, -, hWithin⟩ :=
-    hostCall_start hR htop hfree hcap v R g b r z prior noise t hsize
+    hostCall_start hR htop hfree hcap hpos v R g b r z prior noise t hsize
   obtain ⟨k, hexp, f, hcall⟩ := velocity_master
   obtain rfl := velocity_index k hexp
   refine (hcall env out.1 out.2.1 (params out.2.2 t)
@@ -298,7 +299,7 @@ theorem hostCall_runs (env : HostEnv Unit) (v R g b r z prior noise : Array Floa
         (velocity v R g b r z prior noise t).spec v R g b r z prior noise t ∧
         ((velocity v R g b r z prior noise t).status = 0 →
           (posterior R g b r prior noise).PosDef) :=
-  hostCall_start_runs velocity_ready initial_top initial_free initial_cap env
+  hostCall_start_runs velocity_ready initial_top initial_free initial_cap (by decide) env
     v R g b r z prior noise t hsize
 
 /-- The host's calls of function 0, the export `alloc`, one for each array of `as` in order:
