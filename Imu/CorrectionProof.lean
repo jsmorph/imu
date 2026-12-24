@@ -28,6 +28,13 @@ def Result.update (out : Result) (v R g b r z prior noise : Array Float) (thresh
   (P.PosSemidef → V.PosSemidef → ∀ x, 0 ≤ x ⬝ᵥ (P' *ᵥ x)) ∧
   out.checked (realOf threshold) (mahalanobis S ε) (vec v) (K *ᵥ ε) P'
 
+theorem design_zero_arm (R : Mat3) (g b : Vec3) :
+    design R g b 0 = Update.velocityH := by
+  ext i j
+  by_cases he : j.val = i.val + 3
+  · simp [design, Update.velocityH, he]
+  · simp [design, Update.velocityH, he, attitudeBlock, biasBlock]
+
 theorem correct_sound {v R g b r z prior noise : Array Float} {threshold : Float}
     (ft : Finite threshold.toBits)
     (hp : (mat 15 15 prior)ᵀ = mat 15 15 prior) (hv : (mat 3 3 noise)ᵀ = mat 3 3 noise)
@@ -50,19 +57,20 @@ theorem correct_sound {v R g b r z prior noise : Array Float} {threshold : Float
   have sym : Sᵀ = S := Update.innovCov_symm hp hv
   unfold correct at ok ⊢
   simp only at ok ⊢
-  obtain ⟨pd, gain_eq, dist, dx, post⟩ := Update.solve_sound hs hc pp he sym hp (finish_status ok)
-  have unit : IsUnit S.det := isUnit_iff_ne_zero.mpr pd.det_pos.ne'
+  obtain ⟨pd, gain_eq, dist, dx, post, joseph_eq⟩ :=
+    Update.solve_observation (H := H) hs hc pp he hp hv (finish_status ok)
+  change S.PosDef at pd
   have kj : K * S = C := gain_eq
   have sk : S * Kᵀ = Cᵀ := by rw [← sym, ← transpose_mul, kj]
   have ps : (P - K * Cᵀ)ᵀ = P - K * Cᵀ := by
     rw [transpose_sub, hp, transpose_mul, transpose_transpose, ← sk, ← Matrix.mul_assoc, kj]
   have hn : 0 ≤ mahalanobis S ε := by
     simpa [mahalanobis] using pd.inv.posSemidef.dotProduct_mulVec_nonneg ε
-  refine ⟨pd, gain_eq, ps, Elimination.schur_joseph H P V hp unit, ?_,
+  refine ⟨pd, gain_eq, ps, joseph_eq, ?_,
     finish_sound ft dist hn dx post ps ok⟩
   intro hp0 hv0
-  exact Elimination.schur_nonneg H P V hp
+  exact Update.update_nonneg (H := H) hp
     (fun x => by simpa using hp0.dotProduct_mulVec_nonneg x)
-    (fun x => by simpa using hv0.dotProduct_mulVec_nonneg x) unit
+    (fun x => by simpa using hv0.dotProduct_mulVec_nonneg x) pd
 
 end Imu
