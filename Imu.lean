@@ -7,3 +7,4 @@ public import Imu.Reset
 public import Imu.ResetRotation
 public import Imu.ResetCovariance
 public import Imu.Deadline
+public import Imu.Continuous
