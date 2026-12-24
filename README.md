@@ -14,7 +14,7 @@ python3 -B checks/run.py
 python3 -B checks/replay.py
 ```
 
-The numerical test before conversion to integer mm/s uses an antenna 0.60 m forward, 0.08 m right, and 0.15 m above the pivot.  With that offset the squared distance between the measured and predicted velocities, weighted by the inverse innovation covariance, is below `3e-29`.  Assuming a zero offset gives 31.2822, above the test threshold of 16.266.
+The numerical test before conversion to integer mm/s uses an antenna 0.60 m forward, 0.08 m right, and 0.15 m above the pivot.  The squared Mahalanobis distance uses the inverse innovation covariance to weight the velocity residual.  With the specified offset, the computed interval lies within `[0, 2.90e-29]`.  Assuming a zero offset gives 31.2822, above the test threshold of 16.266.
 
 ## Measurement and result
 
@@ -24,9 +24,9 @@ The [velocity function](Imu/Velocity.lean) checks the inputs and compares the sq
 
 ## Proofs and tests
 
-The [geometry proofs](Imu/Geometry.lean) derive antenna velocity from position and establish the signs of the derivatives.  The [correction proof](Imu/CorrectionProof.lean) connects interval arithmetic on binary64 inputs to the exact linearized update and the Joseph covariance formula.  The [compiled program theorem](Imu/Master.lean) covers a call from a ready store with valid argument representations and space for 57,280 more bytes.  The [file proof](checks/File.lean) checks the distributed WebAssembly bytes against that module.
+The [geometry proofs](Imu/Geometry.lean) derive antenna velocity from position and establish the signs of the derivatives.  The [correction proof](Imu/CorrectionProof.lean) connects interval arithmetic on binary64 inputs to the exact linearized update and the Joseph covariance formula.  The [posterior proof](Imu/Posterior.lean) establishes that the exact pre-reset covariance is positive definite.  The [compiled program theorem](Imu/Master.lean) identifies the output with the Lean result for a call from a ready store with valid argument representations and space for 57,280 more bytes.  The [file proof](checks/File.lean) checks the distributed WebAssembly bytes against that module.
 
-With Git, Make, [Elan](https://github.com/leanprover/elan), Node.js, and Python available, these commands fetch the pinned dependencies and run the checks.
+A source build requires Git, Make, [Elan](https://github.com/leanprover/elan), Node.js, and Python.  Lake uses the pinned revisions in the [dependency manifest](lake-manifest.json).  The first command fetches the mathlib cache.
 
 ```sh
 lake exe cache get

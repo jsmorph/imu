@@ -20,6 +20,21 @@ function prepare(p, i) {
                   towMs: p.towMs, measuredUs: p.measuredUs}};
 }
 
+function checkClock(slots) {
+  const ordered = slots.filter(s => !s.conflict && s.p.clockValid === true)
+    .sort((a, b) => a.p.week - b.p.week || a.p.towMs - b.p.towMs);
+  let latest = -Infinity;
+  for (const slot of ordered) {
+    if (slot.p.measuredUs <= latest) slot.inconsistent = true;
+    latest = Math.max(latest, slot.p.measuredUs);
+  }
+  let earliest = Infinity;
+  for (const slot of ordered.reverse()) {
+    if (slot.p.measuredUs >= earliest) slot.inconsistent = true;
+    earliest = Math.min(earliest, slot.p.measuredUs);
+  }
+}
+
 function assign(packet, byTime) {
   if (!identity(packet) || !count(packet.receivedUs)) return "invalid-packet-metadata";
   const msg = decode(packet.ubx);
@@ -41,6 +56,7 @@ function evaluate(slot, velocity) {
   const retain = reason => ({...id, reason});
   if (slot.conflict) return retain("duplicate-prediction");
   if (p.clockValid !== true) return retain("invalid-clock");
+  if (slot.inconsistent) return retain("inconsistent-clock");
   if (slot.duplicate) return retain("duplicate-packet");
   if (!pvt || !cov) return retain(!pvt && !cov ? "missing-pair" : !pvt ? "missing-pvt" : "missing-cov");
   if (pvt.delayUs < 0 || cov.delayUs < 0) return retain("before-measurement");
@@ -72,6 +88,7 @@ export function replay(recording, velocity) {
     if (previous) previous.conflict = slot.conflict = true;
     byTime.set(key, slot);
   }
+  checkClock(slots);
   const discarded = [];
   for (const [packet, value] of recording.packets.entries()) {
     const reason = assign(value, byTime);

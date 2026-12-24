@@ -103,6 +103,28 @@ class Replay(unittest.TestCase):
         self.assertEqual([e["reason"] for e in out["epochs"]],
                          ["duplicate-prediction", "accepted", "duplicate-prediction"])
 
+    def test_epoch_order(self):
+        log = turn_recording()
+        first, second = log["predictions"]
+        for offset in (0, -1):
+            second["measuredUs"] = first["measuredUs"] + offset
+            epochs = replay(log)["epochs"]
+            self.assertEqual([e["reason"] for e in epochs], ["inconsistent-clock"]*2)
+            self.assertTrue(all("result" not in e for e in epochs))
+
+        log = turn_recording()
+        for pred in log["predictions"]:
+            pred["towMs"] = 604799800 if pred["receiver"] == "A" else 0
+            pred["week"] += pred["receiver"] == "B"
+            for packet in log["packets"]:
+                if packet["receiver"] == pred["receiver"]:
+                    packet["week"] = pred["week"]
+                    change(packet, 0, "<I", pred["towMs"])
+        log["predictions"].reverse()
+        epochs = replay(log)["epochs"]
+        self.assertEqual([(e["receiver"], e["reason"]) for e in epochs],
+                         [("B", "accepted"), ("A", "accepted")])
+
     def test_receiver_fields(self):
         for packet, offset, fmt, value, reason in [
             ("pvt", 20, "<B", 2, "invalid-fix"), ("pvt", 21, "<B", 0, "invalid-fix"),

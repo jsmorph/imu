@@ -1,7 +1,14 @@
+import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {loadVelocity} from "../host/velocity.mjs";
 
 const velocity = await loadVelocity(readFileSync(process.argv[2]));
+const empty = Array.from({length: 8}, () => []);
+assert.throws(() => velocity(new Array(8), 1), TypeError);
+assert.throws(() => velocity([new Array(3), ...empty.slice(1)], 1), TypeError);
+assert.throws(() => velocity([Array(259).fill(0), ...empty.slice(1)], 1), RangeError);
+assert.throws(() => velocity(empty, "1"), TypeError);
+
 const word = new DataView(new ArrayBuffer(8));
 
 function fromBits(s) {

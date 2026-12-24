@@ -1,6 +1,6 @@
 # GNSS velocity interface
 
-The [host function](host/velocity.mjs) loads one instance of the [velocity program](dist/velocity.wasm).  A call supplies eight arrays of binary64 numbers and a scalar threshold.  Every input refers to the same measurement epoch.  All matrices use row-major order.
+The [host function](host/velocity.mjs) compiles the [velocity program](dist/velocity.wasm) once and creates a fresh WebAssembly instance for each call.  A call supplies eight JavaScript arrays of binary64 numbers and a scalar threshold.  Every input refers to the same measurement epoch.  All matrices use row-major order.
 
 ## Inputs
 
@@ -28,6 +28,10 @@ const velocity = await loadVelocity(readFileSync("dist/velocity.wasm"));
 const result = velocity([v, R, g, b, r, z, prior, noise], threshold);
 ```
 
+The host checks the number and types of the arguments and limits the arrays to 258 elements in total.  It rejects missing elements, nonnumeric entries, and excess storage before calling the module.  For each array it calls `alloc` with `8*(length+1)` bytes, then writes the length as a 64-bit integer followed by the elements, all little-endian.  The host writes a NaN array element as `0x7ff8000000000000`.  The scalar threshold passes through the WebAssembly floating-point API.  The proof covers Lean float representations, which use the canonical NaN.
+
+The [compiled theorem](Imu/Master.lean) assumes a ready allocator, represented arguments, and room for 57,280 more bytes at entry.  A one-page store has that much room above a heap top of at most 8,256.  A fresh heap starts at 4,096, and the eight arrays cost at most 2,512 bytes including allocator headers.  Releasing an allocation need not lower the heap top.  The native translation sets a one-page cap.  The WebAssembly module declares a maximum of 65,535 pages, and the JavaScript host checks that memory still occupies one page after the call.
+
 ## Outcomes
 
 | Status | Verdict | Meaning |
@@ -41,7 +45,7 @@ const result = velocity([v, R, g, b, r, z, prior, noise], threshold);
 | 4 | 0 | The innovation elimination or distance calculation failed. |
 | 5 | 0 | At least one estimate lacks an accepted interval. |
 
-The covariance checks require the stated size, finite entries, exact symmetry, and strictly positive lower bounds on all elimination pivots.  A singular matrix fails the test.  Rounding can also leave the sign of a small positive pivot uncertain.  A failed check therefore gives no conclusion about definiteness.
+The covariance checks require the stated size, finite entries, symmetry under numerical comparison (`+0` equals `−0`), and strictly positive lower bounds on all elimination pivots.  A singular matrix fails the test.  Rounding can also leave the sign of a small positive pivot uncertain.  A failed check therefore gives no conclusion about definiteness.
 
 For status 0, `lo` and `hi` bound the squared distance.  Status 0 with verdict 1 returns `lower` and `upper` with 243 entries each.  Every other outcome gives two empty arrays.  The host retains its input arrays and copies both result arrays before releasing the WebAssembly allocations.
 
@@ -51,7 +55,7 @@ For status 0, `lo` and `hi` bound the squared distance.  Status 0 with verdict 1
 | 15–17 | Corrected reference velocity in navigation axes, m/s |
 | 18–242 | Pre-reset covariance, entry `(i,j)` at `18 + 15*i + j` |
 
-Each pair of endpoints bounds one entry of the exact result.  The two endpoint matrices can have different quadratic forms from the exact covariance.  A subsequent prediction needs a rule for representing uncertainty after rounding, an update to the nominal state, and a covariance transformation for the new attitude coordinates.
+Each pair of endpoints bounds one entry of the exact result.  The [posterior proof](Imu/Posterior.lean) establishes positive definiteness of the exact covariance and positivity of each upper diagonal bound.  Positive definiteness of a matrix of endpoints or rounded midpoints requires a separate check.  A subsequent prediction needs a rule for representing uncertainty after rounding, an update to the nominal state, and a covariance transformation for the new attitude coordinates.
 
 ## Receiver replay
 
@@ -68,8 +72,10 @@ A [recording](examples/turn.json) is a JSON object with `version: 1`, a `predict
 | `receivedUs` | Packet | Frame completion time on the same local clock, in microseconds |
 | `ubx` | Packet | Complete UBX frame as hexadecimal bytes, including header and checksum |
 
-A replay covers one estimator lane.  Each prediction selects one receiver and its antenna offset.  The [matcher](host/replay.mjs) requires one prediction per GPS epoch and one NAV-PVT and one NAV-COV from the selected receiver and boot at that epoch.  Duplicate predictions or matching packets withhold the update.  Both arrival delays must be between 0 and 250,000 microseconds inclusive.  The 250 ms limit is a trial value pending latency measurements.
+A replay covers one estimator lane.  Each prediction selects one receiver and its antenna offset.  The [matcher](host/replay.mjs) requires one prediction per GPS epoch and one NAV-PVT and one NAV-COV from the selected receiver and boot at that epoch.  Duplicate predictions or matching packets withhold the update.  Among unique predictions with valid clocks, local measurement times must increase in GPS epoch order.  A tie or reversal withholds the update at every epoch involved, with reason `inconsistent-clock`.  The acquisition system remains responsible for the accuracy of the recorded time mapping.
+
+Both arrival delays must be between 0 and 250,000 microseconds inclusive.  The 250 ms limit is a trial value pending latency measurements.  The host measures both delays from the prediction's local measurement time.
 
 The [decoder](host/ubx.mjs) checks frame length, message type, checksum, and time of week against the [M10 protocol](https://content.u-blox.com/sites/default/files/documents/u-blox-M10-SPG-5.30_InterfaceDescription_UBXDOC-304424225-20395.pdf#page=103).  NAV-PVT must carry a three-dimensional fix with `gnssFixOK`.  NAV-COV must carry version 0 and a valid velocity block.  The decoder converts signed velocity components from mm/s to m/s and expands the six binary32 covariance entries to a symmetric binary64 matrix.  That matrix supplies the measurement noise.  The replay lacks separate calibration for gyro noise, time alignment, and antenna survey uncertainty.
 
-`node replay.mjs examples/turn.json --json` returns an entry per prediction in input order.  Each entry gives a reason and includes the numerical result if the host called the update.  The `discarded` array identifies rejected packet records by zero-based index.  Input `-` reads JSON from standard input.  Each prediction is independent.  Reordering packet records preserves the associations, and an accepted result never replaces a later recorded prediction.
+`node replay.mjs examples/turn.json --json` returns an entry per prediction in input order.  Each entry gives a reason and includes the numerical result if the host called the update.  The `discarded` array identifies rejected packet records by zero-based index.  Input `-` reads JSON from standard input.  Reordering packet records preserves the associations.  Each call uses its recorded prediction, independent of earlier corrections.
