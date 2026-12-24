@@ -2,6 +2,8 @@
 import argparse
 import json
 import math
+import os
+import shlex
 import struct
 import sys
 import subprocess
@@ -143,7 +145,8 @@ def main():
     if len(wasm) != len(tests) * 6:
         raise ValueError("Wrong number of WebAssembly results")
     if options.source:
-        lean = run(["lake", "env", "lean", "--run", "checks/Source.lean"], data)
+        lake = shlex.split(os.environ.get("LAKE", "lake"))
+        lean = run([*lake, "env", "lean", "--run", "checks/Source.lean"], data)
         if len(lean) != len(wasm):
             raise ValueError("Wrong number of Lean results")
     for i, (name, args, threshold, expected) in enumerate(tests):
