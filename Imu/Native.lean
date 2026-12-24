@@ -80,22 +80,22 @@ private theorem call_of_runs {k : ℕ} {ps rs : List VT} {P : Store Unit → Lis
   · cases fail.1
 
 /-- An allocator call and the checked memory stores of each array, in input order. -/
-inductive Inputs (A : Archi) (X : ExtSem) :
+inductive Inputs (width : StoreWidth) (A : Archi) (X : ExtSem) :
     mem → List (Array Float) → List UInt64 → mem → Prop
-  | nil (m : mem) : Inputs A X m [] [] m
+  | nil (m : mem) : Inputs width A X m [] [] m
   | cons {m m₁ m₂ final : mem} {p : UInt64} {ps : List UInt64}
       {a : Array Float} {as : List (Array Float)}
       (alloc : Call A X 0 m [.Vlong (arrayBytes a.size)] m₁ (.Vlong p))
-      (written : write A environment m₁ p (a.map Float.toBits) = some m₂)
-      (rest : Inputs A X m₂ as ps final) : Inputs A X m (a :: as) (p :: ps) final
+      (written : write width A environment m₁ p (a.map Float.toBits) = some m₂)
+      (rest : Inputs width A X m₂ as ps final) : Inputs width A X m (a :: as) (p :: ps) final
 
-theorem place_inputs (hE : EnvOk environment) (X : ExtSem) :
+theorem place_inputs (width : StoreWidth) (hE : EnvOk environment) (X : ExtSem) :
     ∀ (as : List (Array Float)) {heap : Heap} {s : Store Unit} {m : mem},
       AllocCalls compiled.module env heap s as → heap.free = [] → heap.top.toNat % 8 = 0 →
       heap.top.toNat + blockBytes as ≤ 65536 → StoreRel A environment s m →
       StatusRel A environment m 0 →
       let out := placeAll heap s as
-      ∃ m', Inputs A X m as out.2.2 m' ∧ StoreRel A environment out.2.1 m' ∧
+      ∃ m', Inputs width A X m as out.2.2 m' ∧ StoreRel A environment out.2.1 m' ∧
         StatusRel A environment m' 0
   | [], _, _, m, _, _, _, _, hm, hz => ⟨m, .nil m, hm, hz⟩
   | a :: as, heap, s, m, calls, free, aligned, room, hm, hz => by
@@ -111,10 +111,10 @@ theorem place_inputs (hE : EnvOk environment) (X : ExtSem) :
     have size : (a.map Float.toBits).size = a.size := Array.size_map ..
     obtain ⟨hp, ht, hf⟩ := place_bump (store := s) (ws := a.map Float.toBits)
       free (by omega)
-    obtain ⟨m₂, hw₂, hr₂, hz₂⟩ := write_rel hE hr hz₁ (place heap s (a.map Float.toBits)).ptr
+    obtain ⟨m₂, hw₂, hr₂, hz₂⟩ := write_rel width hE hr hz₁ (place heap s (a.map Float.toBits)).ptr
       (a.map Float.toBits) (by change _ ≤ 65536; omega) (by omega) (by omega)
     rw [hw] at hr₂
-    obtain ⟨last, hrest, hfinal, hz'⟩ := place_inputs hE X as calls.2 hf
+    obtain ⟨last, hrest, hfinal, hz'⟩ := place_inputs width hE X as calls.2 hf
       (by omega) (by omega) hr₂ hz₂
     exact ⟨last, .cons hcall hw₂ hrest, hfinal, hz'⟩
 
@@ -146,9 +146,9 @@ private theorem one_page {heap : Heap} (hm : StoreRel A environment s m)
 
 /-- From the initial memory of the one-page translation, Clight admits the calls of
 `lx_init`, the eight allocations with intervening length and element stores, and the
-velocity update.  The output globals and array memory represent the exact Lean return
-value.  The statement stops before the host copies or releases the returned arrays. -/
-theorem velocity_native (A : Archi) (X : ExtSem)
+velocity update.  Each word uses one 64-bit store or eight successive byte stores.
+The result globals and array memory represent the Lean return value before release. -/
+theorem velocity_native (A : Archi) (X : ExtSem) (width : StoreWidth)
     (v R g b r z prior noise : Array Float) (t : Float)
     (size : v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
       noise.size ≤ 258) :
@@ -157,7 +157,7 @@ theorem velocity_native (A : Archi) (X : ExtSem)
       init_mem A compiled.translation.cprogram = some m₀ ∧
       (initId, globdef.Gfun (fundef.Internal init)) ∈ compiled.translation.cprogram.prog_defs ∧
       eval_funcall A X environment.ge m₀ (.Internal init) [] E0 m₁ .Vundef ∧
-      Inputs A X m₁ [v, R, g, b, r, z, prior, noise] ps m₂ ∧
+      Inputs width A X m₁ [v, R, g, b, r, z, prior, noise] ps m₂ ∧
       Call A X 50 m₂ ((params ps t).map cval) m₃ result ∧
       StatusRel A environment m₃ 0 ∧ StoreRel A environment final m₃ ∧
       ResultRel A environment outputTypes vs [] result m₃ ∧
@@ -181,7 +181,7 @@ theorem velocity_native (A : Archi) (X : ExtSem)
       compiled.wrappers compiled.literalPool 1 ["velocity"]
   have allocs := allocCalls_of runtime {} as ready.1 ready.2.1
     (by unfold Heap.Within; rw [hcap]; exact hr)
-  obtain ⟨m₂, placed, hr₂, hz₂⟩ := place_inputs hE X as allocs initial_free
+  obtain ⟨m₂, placed, hr₂, hz₂⟩ := place_inputs width hE X as allocs initial_free
     (by rw [initial_top]) hr hst hz
   have run := hostCall_start_runs ready initial_top hcap (by decide)
     {} v R g b r z prior noise t size
