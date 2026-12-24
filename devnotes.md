@@ -12,3 +12,9 @@ The project pins [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc
 - [ ] Check the Lean definitions, the generated code, and the proofs.
 - [ ] Replay a turn and a delayed observation against an independent calculation.
 - [ ] Document the hardware assumptions and remaining measurements.
+
+### Geometry check
+
+The first exaspec request specified the two coordinate frames, the antenna offset, and the direction of the rotation.  It asked for a derivation from the position of a point on a rigid body, the signs of the observation derivatives, and a clockwise turn about a stationary point.  The [proofs](Imu/Geometry.lean) include a family of yaw rotations that satisfies the angular-rate assumption.
+
+Write `[w]× x = w × x`.  A small body rotation changes the attitude on the right, so the attitude block is `−R [(ω − b) × r]×`.  The bias block is `R [r]×` because subtracting a change to the bias reverses the order in the cross product.  The derivative theorem applies to any differentiable attitude curve with that tangent.  The separate expansion for `R (I + [δθ]×)` gives the mixed term for this first-order approximation.
