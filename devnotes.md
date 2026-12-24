@@ -102,7 +102,7 @@ The first proposed [recursive trial](simulation.md#first-recursive-comparison) s
 - [x] Compare consecutive compiled predictions and corrections with an independent calculation.
 - [ ] Replay raw simulated records under changes to arrival order and source health.
 
-I used central differences to check the proposed error dynamics, moving antenna, magnetic observation, and [right Jacobian](https://arxiv.org/pdf/1812.01537#page=15).  I also compared the update for correlated observation noise against the conditional covariance computed from the inverse joint covariance.  The sampled comparisons agreed within the numerical tolerances.  These exploratory calculations checked the design equations.  The [Lean proofs](README.md#verification) cover the existing fixed-offset update under their stated assumptions.
+I used central differences to check the proposed error dynamics, moving antenna, magnetic observation, and [right Jacobian](https://arxiv.org/pdf/1812.01537#page=15).  I also compared the update for correlated observation noise against the conditional covariance computed from the inverse joint covariance.  The sampled comparisons agreed within the numerical tolerances.  These exploratory calculations checked the design equations.  The [Lean proofs](algorithms.md#verification) cover the existing fixed-offset update under their stated assumptions.
 
 ### Covariance storage
 
@@ -188,4 +188,11 @@ The [trial results](simulation.md#recursive-results) separate two discrepancies.
 - [x] Check the first estimate after a delayed correction and compare its 100 Hz series with the complete trace.
 - [x] Exercise a duplicate at the deadline, a late fix, an outlier, recovery, and loss of an inertial sample.
 - [x] Refine the independent quadrature and the prediction interval separately.
-- [ ] Prove the continuous comparison equations and the eligibility rule for a closed epoch.
+- [x] Prove the eligibility rule for a closed epoch.
+- [ ] Prove the continuous comparison equations.
+
+### Decisions at the recording deadline
+
+We asked exaspec to compare a one-pass [packet accumulator](Imu/Deadline.lean) with a count of matching records on the inclusive interval.  Lean proves both directions of eligibility and stability under later arrivals.  The theorem assumes decoded packets, exact times, and a fixed mapping from each key to one epoch.  Counting occurrences keeps two identical copies from passing as a single record.
+
+The directory guides link each program with its host, its tests, and the [proof index](algorithms.md#verification).  The root guide gives the two runnable examples.  The detailed algorithms and the numerical assumptions now share one [reference](algorithms.md).

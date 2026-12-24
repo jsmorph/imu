@@ -57,7 +57,7 @@ For status 0, `lo` and `hi` bound the squared distance.  Status 0 with verdict 1
 | 15–17 | Corrected reference velocity in navigation axes, m/s |
 | 18–242 | Pre-reset covariance, entry `(i,j)` at `18 + 15*i + j` |
 
-For receiver A in the [stationary turn](README.md#stationary-turn), `lower[16]` and `upper[16]` bound the updated east velocity.  The east velocity error is coordinate 4, so the endpoints at `18 + 15*4 + 4 = 82` bound its posterior variance in m²/s².  The square root of that variance is about 0.0707 m/s.
+For receiver A in the [stationary turn](algorithms.md#stationary-turn), `lower[16]` and `upper[16]` bound the updated east velocity.  The east velocity error is coordinate 4, so the endpoints at `18 + 15*4 + 4 = 82` bound its posterior variance in m²/s².  The square root of that variance is about 0.0707 m/s.
 
 Each pair of endpoints bounds one entry of the exact result.  The [posterior proof](Imu/Posterior.lean) establishes positive definiteness of the exact covariance and positivity of each upper diagonal bound.  Positive definiteness of a matrix of endpoints or rounded midpoints requires a separate check.  A subsequent prediction needs a rule for representing uncertainty after rounding, an update to the nominal state, and a covariance transformation for the new attitude coordinates.
 

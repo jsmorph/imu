@@ -171,7 +171,7 @@ True heading comes from the horizontal projection of the forward axis and course
 
 ## Delivery and verification
 
-Each step produces a recording, a decision trace, and a comparison with the reference.  The proposed exaspec requests separate the mathematical statement, the numerical bounds, and the compiled execution.  The [combined WebAssembly proofs](README.md#verification) cover one prediction or observation per fresh instance and show that the returned estimate remains valid for the next call.  The host copies the result and releases the arrays.  Reusing a single instance requires a separate proof of the allocator state across calls.
+Each step produces a recording, a decision trace, and a comparison with the reference.  The proposed exaspec requests separate the mathematical statement, the numerical bounds, and the compiled execution.  The [combined WebAssembly proofs](algorithms.md#verification) cover one prediction or observation per fresh instance and show that the returned estimate remains valid for the next call.  The host copies the result and releases the arrays.  Reusing a single instance requires a separate proof of the allocator state across calls.
 
 | Step | Demonstration | Evidence needed before advancing |
 |---|---|---|
