@@ -166,8 +166,10 @@ theorem hasDerivAt_affine (c d : Vec3) (t : ℝ) :
   simpa using ((hasDerivAt_id t).smul_const d).const_add c
 
 /-- Rigid-body kinematics.  If the reference point moves with velocity `v` at time `t` and the
-attitude satisfies `Ṙ = R [g - b]ₓ`, so that `g - b` is the body angular rate, then the antenna at
-`p + R r` moves with the predicted velocity at time `t`. -/
+attitude satisfies `Ṙ = R [g - b]ₓ`, so that `g - b` is the angular rate of the body relative to
+the navigation frame in body coordinates, then the antenna at `p + R r` moves with the predicted
+velocity at time `t`.  A gyro measures the rate relative to inertial space, so the prediction omits
+the rotation of the navigation frame, such as Earth's rotation. -/
 theorem hasDerivAt_antenna {p : ℝ → Vec3} {A : ℝ → Mat3} {t : ℝ} {v g b : Vec3}
     (hp : HasDerivAt p v t)
     (hA : ∀ i j, HasDerivAt (fun s => A s i j) ((A t * skew (g - b)) i j) t) (r : Vec3) :
