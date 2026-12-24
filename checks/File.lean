@@ -8,3 +8,10 @@ public import LeanExe.Pipeline.FileBytes
 namespace Imu
 file_theorems velocity compiled "../dist/velocity.wasm" from compiled.bytes
 end Imu
+
+open Lean in
+run_cmd do
+  for n in [``Imu.velocity_file, ``Imu.velocity_file_decode] do
+    for ax in ← collectAxioms n do
+      unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "{n} uses the unapproved axiom {ax}"
