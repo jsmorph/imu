@@ -2,9 +2,9 @@
 
 The [velocity update](Imu/Velocity.lean) implements the measurement step of an error-state extended Kalman filter.  It uses the three velocity components from one global navigation satellite system (GNSS) receiver to update a prediction.  On acceptance it returns bounds on all 15 error corrections, the corrected velocity of a reference point on the body, and the full covariance before the attitude reset.
 
-The [proposed instrument](hardware.md) carries two inertial measurement units (IMUs), two GNSS receivers, and two magnetometers.  Both antennas move with the body, but each measures the velocity at its own location.  The [replay](replay.mjs) selects one receiver per epoch and starts each update from a recorded prediction.  A recursive filter still needs to apply the corrections to the nominal state, change the attitude error coordinates, and predict the next state from IMU samples.
+The [replay](replay.mjs) selects one receiver per epoch and starts each update from a recorded prediction.  Each antenna measures velocity at its own location.  The [review](review.md) tests the effect of wing motion on this calculation, shows why the next prediction needs a checked covariance, and measures the cost of a compiled correction on an emulated Cortex-M7.
 
-The [design review](review.md) tests a roll with wing antennas, an extreme covariance ratio, and the replay's clock assumptions.  It also measures the compiled update's instruction count in an emulated Cortex-M7.  The next stage uses simulated recordings and replay on a computer.
+The [Cessna 172 design](system.md) proposes a simulated recorder and recursive estimation on a computer.  The [simulation plan](simulation.md) compares fuselage and wing positions for the [six instruments](hardware.md) and tests the estimator against known motion and faults.  The first recursive test will apply the correction to the nominal state, transform the attitude error covariance, and predict the next state from inertial samples.
 
 ## Stationary turn
 
@@ -104,6 +104,7 @@ Node.js runs the replay and the WebAssembly comparisons.  The tests use Python 3
 ```sh
 python3 -B checks/run.py
 python3 -B checks/replay.py
+python3 -B checks/review.py
 ```
 
 The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.

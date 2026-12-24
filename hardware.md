@@ -1,6 +1,6 @@
 # Hardware and measurement plan
 
-The proposed prototype carries two IMUs, two GNSS receivers, and two magnetometers on one rigid body.  Each IMU drives a separate estimate with its own accelerometer and gyro biases.  Both estimates refer to the same surveyed point, even if the selected receiver or IMU changes.  A field test needs an independent reference at that point and a common clock.
+The [Cessna 172 design](system.md) uses a simulated recorder and desktop replay first.  The [instrument models](simulation.md#instrument-models) use the devices and rates below as reference configurations.  Each IMU drives a separate estimate, with its own accelerometer and gyro biases.  Both estimates report motion at the same fuselage point, even if the selected receiver or IMU changes.
 
 ## Acquisition
 
@@ -11,6 +11,8 @@ The proposed prototype carries two IMUs, two GNSS receivers, and two magnetomete
 | Two [LIS2MDL magnetometers](https://www.st.com/resource/en/datasheet/lis2mdl.pdf) | I²C1 and I²C2 | 20 Hz each | Raw field vectors, calibration version, mounting rotation, and current draw of nearby loads |
 
 The [board manual, table 21](https://www.st.com/resource/en/user_manual/dm00244518-stm32-nucleo144-boards-mb1137-stmicroelectronics.pdf#page=70) identifies the header pins for the MB1137 board.  The proposed serial links leave USART3 available for diagnostics.  The bench checks include the board revision, pin functions, solder bridges, signal levels, and timing under simultaneous transfers.  The placement plan keeps SPI connections short and uses coaxial cable to reach the GNSS antennas.
+
+The [placement comparison](simulation.md#wing-motion-and-placement) includes antennas and magnetometers on the wings.  The first configuration limits cables to 2 m.  Stations 4 m from the centerline require different connections.  Those trials include wing motion, timing error, and transmission losses.
 
 The MAX-M10S [rate table](https://content.u-blox.com/sites/default/files/MAX-M10S_DataSheet_UBX-20035208.pdf#page=4) lists a 3 Hz maximum for the default GPS, Galileo, and BeiDou B1I combination at normal performance.  GPS with Galileo supports the proposed 5 Hz rate.  Each recording needs the receiver configuration, firmware version, and measured distribution of intervals between fixes.
 
@@ -28,6 +30,8 @@ The host must distinguish the receiver's measurement epoch, the capture of a pul
 
 The proposed [STM32F767ZI](https://www.st.com/en/microcontrollers-microprocessors/stm32f767zi.html) supports double precision.  At 216 MHz a 5 ms sampling interval permits 1,080,000 cycles for both filters, transfers, and logging.  The [LeanExe board startup code](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/board.S#L26-L29) keeps the 16 MHz reset clock, which permits 80,000 cycles over the same interval.  A timing record needs the configured clock and the longest observed execution under concurrent traffic.
 
+The [instruction count for one velocity correction](review.md#execution-cost) exceeds what this processor can issue in 5 ms even at 216 MHz.  The simulated recorder handles acquisition while a computer runs the estimator during replay.  An onboard estimator would need a schedule for prediction, slower corrections, and simultaneous recording.
+
 The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34/baremetal/armv7m/nucleo-f767zi/link.ld) places global data and stacks in 128 KiB of tightly coupled memory.  The [test image](checks/cortex.sh) reserves 108 KiB there, leaving 20 KiB.  Its flash image occupies 200,136 bytes, including the test vectors, startup code, and initial values of writable data.
 
 | NUCLEO-F767ZI section | Bytes | Contents |
@@ -38,7 +42,7 @@ The [linker script](https://github.com/exaspec/leanexe/blob/390be4f5d7cdc0f9cc12
 
 The [test driver](checks/cortex.c) ran under QEMU on the MPS2-AN500 Cortex-M7 model.  The stack fill pattern changed over 1,568 bytes, equal to the static bound for `main` on both builds.  The final heap top after the test sequence was 33,184 bytes.  A physical run on the NUCLEO-F767ZI remains outstanding.  Scheduling the updates requires measurements of cycle counts, allocation, stack use, and missed samples on the board with the sensors active.
 
-## Field tests
+## Later field tests
 
 A surveyed stationary turn checks the sign and scale of the antenna correction.  Reversing the turn changes the sign of the predicted antenna velocity.  Repeating it with both receivers tests whether the two corrected results refer to the same pivot.  The uncertainty model must account for time alignment, gyro noise, and survey error, including correlations when the same gyro reading also drives prediction.
 

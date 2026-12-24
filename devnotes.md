@@ -88,3 +88,18 @@ The [velocity review](review.md) covers the calculation at [revision 580ad56](ht
 - [ ] Establish a bound for the covariance used by the next prediction after attitude reset.
 
 The [instruction count](review.md#execution-cost) changed the order of the work.  We will simulate a Cessna 172 recorder, then replay the sensor streams on a computer.  Real-time estimation on the aircraft remains a later target.  The review used synthetic data and an emulated processor.
+
+### Cessna 172 simulation
+
+The [system design](system.md) keeps one estimate at each fixed IMU and reports both at the same fuselage point.  This avoids computing angular acceleration to move an accelerometer reading to a different point.  The [wing comparisons](simulation.md#wing-motion-and-placement) vary displacement, twist, and local velocity because a fixed offset cannot account for those effects.
+
+The first proposed [recursive trial](simulation.md#first-recursive-comparison) specifies the motion directly.  It can test timing, state changes, and arithmetic before a choice of aircraft model.  A flight simulation then supplies coupled maneuvers and loads.  The [flight reference](simulation.md#flight-reference) distinguishes the candidate 172P model from the 172SP data in published comparisons.
+
+- [x] Specify separate files for simulated measurements, reference motion, and fault labels.
+- [x] Derive the proposed Earth-relative antenna velocity and its attitude derivative.
+- [x] Check the proposed derivatives numerically and compare the correlated update with Gaussian conditioning.
+- [ ] Ask exaspec for proofs of the [reset and covariance bound](system.md#correction-and-reset), including the rounding steps.
+- [ ] Compare consecutive compiled predictions and corrections with an independent calculation.
+- [ ] Replay raw simulated records under changes to arrival order and source health.
+
+I used central differences to check the proposed error dynamics, moving antenna, magnetic observation, and [right Jacobian](https://arxiv.org/pdf/1812.01537#page=15).  I also compared the update for correlated observation noise against the conditional covariance computed from the inverse joint covariance.  The sampled comparisons agreed within the numerical tolerances.  These exploratory calculations checked the design equations.  The [Lean proofs](README.md#verification) cover the existing fixed-offset update under their stated assumptions.
