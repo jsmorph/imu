@@ -2,7 +2,7 @@
 
 The [navigation system](system.md) can be tested with synthetic input at every port.  A flight model supplies motion, the instrument models turn motion into timestamped bytes, and a recorder model delivers those bytes to replay.  A separate evaluation compares the estimated motion and uncertainty against the known trajectory.  Predicting error on a particular aircraft also requires measurements of that installation.
 
-The [wing test](review.md#motion-at-a-wing-station) uses an [analytic trajectory](checks/wing.py) with [proofs of the reference equations](Imu/Wing.lean).  It exercises the compiled update at a single instant.  The flight generator, device models, and recursive replay below are proposed work.  The repository has no flight simulator dependency.
+The [wing test](review.md#motion-at-a-wing-station) uses an [analytic trajectory](checks/wing.py) with [proofs of the reference equations](Imu/Wing.lean).  The [inertial predictor](Imu/Predict.lean) uses the same motion over four seconds.  The flight dynamics and device models below are proposed work.  The repository has no flight simulator dependency.
 
 ## Flight reference
 
@@ -105,8 +105,19 @@ The [Lean calculation](Imu/Wing.lean) differentiates the antenna position for an
 
 ```sh
 python3 -B checks/wing.py
+python3 -B checks/motion.py
 python3 -B checks/review.py
 ```
+
+The [inertial comparison](checks/motion.py) starts at the exact pose and integrates synthetic endpoint samples without corrections.  It compares every output with the prescribed trajectory.  The angle column uses twice the Euclidean distance between the quaternions with matching signs, which equals $4\sin(\Delta\theta/4)$ for a rotation discrepancy $\Delta\theta$.
+
+| Sample rate (Hz) | Peak position error (m) | Peak velocity error (m/s) | Peak angle measure |
+|---:|---:|---:|---:|
+| 200 | $2.14\times10^{-5}$ | $1.98\times10^{-5}$ | $1.04\times10^{-6}$ |
+| 400 | $5.35\times10^{-6}$ | $4.94\times10^{-6}$ | $2.60\times10^{-7}$ |
+| 800 | $1.34\times10^{-6}$ | $1.23\times10^{-6}$ | $6.51\times10^{-8}$ |
+
+All three errors fell by a factor near four at each halving of the step.  The comparison measures numerical error during smooth single-axis rotation at uniform speed in a flat, nonrotating frame.  The inertial readings have exact times, constant gravity, no noise, no bandwidth limit, and no bias.  The results give no estimate of Cessna 172 navigation accuracy.
 
 The following tests require recursive replay.  The prescribed motion provides independent position, velocity, attitude, and inertial inputs.  The test clock has exact microsecond labels so that the comparisons isolate the event order.
 

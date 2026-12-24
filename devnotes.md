@@ -127,3 +127,15 @@ The [reference model](Imu/Wing.lean) gives the gyro and specific force for the [
 - [x] Check the derivative of the analytic roll, rotation direction, and specific force in the flat model.
 - [x] Compare generated velocities with position differences and rerun the compiled update.
 - [ ] Test the accepted correction and the next prediction against an independent trajectory.
+
+### Motion calls
+
+The [prediction and injection functions](Imu/Predict.lean) share the [quaternion calculation](Imu/Motion.lean).  Each input quaternion must pass $|\lVert q\rVert^2-1|\le10^{-12}$ as evaluated in binary64.  Each prediction step requires $0<\Delta t\le0.005$ s.  The program checks a maximum increment or correction of one radian to limit the range of the series.
+
+For $z=\alpha^2$, the two polynomials have nine terms each.  They approximate $(1-\cos\alpha)/\alpha^2$ and $(\alpha-\sin\alpha)/\alpha^3$, with constant terms $1/2$ and $1/6$.  For $0\le z\le1$ the alternating series bound on truncation in real arithmetic is $z^9/20!$ and $z^9/21!$, respectively.  That estimate excludes floating-point error, and the one-radian limit gives no accuracy guarantee for the state linearization.
+
+The [WebAssembly proof](Imu/MotionMaster.lean) assumes represented inputs, a ready allocator, and 8,192 bytes of free heap for prediction, 4,096 for injection, or 1,024 for rotation.  The [host](host/motion.mjs) starts a fresh instance for each call, releases the results and borrowed inputs, and checks the page size and allocation counts.  The [tests](checks/motion.py) compare Lean with WebAssembly by word and check the results against independent equations and the [analytic trajectory](simulation.md#first-recursive-comparison).
+
+- [x] Compile prediction, correction, and the rotation matrix and check the emitted bytes.
+- [x] Measure the effect of halving the prediction interval twice.
+- [ ] Bound the covariance after prediction and rotation of the attitude errors.

@@ -82,6 +82,12 @@ The [input checks](Imu/Input.lean) require the specified array sizes, finite val
 
 Every outcome except acceptance returns empty estimate arrays.  The caller keeps the prediction and receives the reason.  The [result layout](interface.md#outcomes) gives the indices and status codes.
 
+### Inertial prediction and attitude correction
+
+The [motion program](Imu/Predict.lean) advances position, velocity, a scalar-first unit quaternion, and two three-axis biases in the [analytic roll trial](simulation.md#first-recursive-comparison).  It averages two inertial readings, subtracts the biases, and evaluates acceleration at the midpoint attitude.  With $A=F\Delta t$ for the [linearized equations](system.md#initialization-and-dynamics), it returns $\Phi=I+A+A^2/2$.  This trial takes gravity as constant and omits Earth rotation and process noise.
+
+The correction adds the position and bias increments, uses the corrected velocity once, and right-multiplies the attitude by the rotation of the estimated error.  It returns the full reset matrix with the [right Jacobian](system.md#correction-and-reset) in its attitude block.  The [motion tests](checks/motion.py) compare these floating-point calculations against a quaternion product, an independent application of $F$ to each basis vector, and a power series for the integrated rotation.
+
 ## Verification
 
 We used [exaspec](https://exaspec.com) to derive the observation matrix, prove the elimination and covariance results, and check the host calls.  We used [LeanExe](https://github.com/exaspec/leanexe/tree/390be4f5d7cdc0f9cc126acb85cd29a9eaa53c34) to compile the [Lean implementation](Imu/Compiled.lean) and prove properties of the generated programs.  The numerical theorems concern the exact linearized update on the real values represented by the binary64 inputs.
@@ -94,9 +100,10 @@ We used [exaspec](https://exaspec.com) to derive the observation matrix, prove t
 | Three elimination steps give the Kalman correction and the Joseph form of the covariance.  When both input covariances pass the checks, the exact posterior covariance is positive definite. | [Elimination](Imu/Elimination.lean), [update](Imu/Update.lean), and [posterior covariance](Imu/Posterior.lean) |
 | On acceptance, $q\le t$ and all 243 intervals contain the corresponding exact values.  Rejection as an outlier implies $q>t$.  Every withheld update has empty estimate arrays. | [Correction](Imu/CorrectionProof.lean), [readout](Imu/ReadoutProof.lean), and [velocity result](Imu/VelocityProof.lean) |
 | The distributed WebAssembly file decodes to the proved module.  From the initial store in LeanExe's WebAssembly model, the allocations, writes, and velocity call give the Lean result without a trap. | [File check](checks/File.lean), [argument placement](Imu/Host.lean), and [compiled call](Imu/Master.lean) |
+| For represented inputs in a ready store with enough memory, the three [motion exports](dist/motion.wasm) return their Lean results without a trap.  A successful step passes the state and matrix checks.  A failed step returns empty arrays. | [Motion calls](Imu/MotionMaster.lean) and [file check](checks/File.lean) |
 | In LeanExe's model of Clight, the translated program admits an execution from initial memory through initialization, eight allocations with intervening stores, and one velocity call.  Each word uses one 64-bit store or eight byte stores.  The result matches Lean, the heap top is at most 63,888 bytes, and memory occupies one 65,536-byte page. | [Word and byte stores](Imu/NativeMemory.lean) and [native call](Imu/Native.lean) |
 
-The proofs for a fresh store cover eight arrays totaling at most 258 elements.  The proof for a later WebAssembly call assumes a ready allocator with room for the new inputs and the update.  Tests cover the JavaScript and C hosts, result copying and release, and the linked images.  The [development notes](devnotes.md) describe the exaspec requests and the limits of each proof.  The [interface](interface.md) explains why a rounded covariance requires a separate check of positive definiteness.
+The velocity proofs for a fresh store cover eight arrays totaling at most 258 elements.  The proof for a later WebAssembly call assumes a ready allocator with room for the new inputs and the update.  Tests cover the JavaScript and C hosts, result copying and release, and the linked images.  The [development notes](devnotes.md) describe the exaspec requests and the limits of each proof.  The [interface](interface.md) explains why a rounded covariance requires a separate check of positive definiteness.
 
 ### Reproduction
 
@@ -107,6 +114,7 @@ python3 -B checks/run.py
 python3 -B checks/replay.py
 python3 -B checks/review.py
 python3 -B checks/wing.py
+python3 -B checks/motion.py
 ```
 
 The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly file, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.
