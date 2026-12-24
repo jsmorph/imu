@@ -4,7 +4,27 @@ The [velocity update](Imu/Velocity.lean) implements the measurement step of an e
 
 The [replay](replay.mjs) selects one receiver per epoch and starts each update from a recorded prediction.  Each antenna measures velocity at its own location.  The [review](review.md) tests the effect of wing motion on this calculation, shows why the next prediction needs a checked covariance, and measures the cost of a compiled correction on an emulated Cortex-M7.
 
-The [Cessna 172 design](system.md) proposes a simulated recorder and recursive estimation on a computer.  The [simulation plan](simulation.md) compares fuselage and wing positions for the [six instruments](hardware.md) and tests the estimator against known motion and faults.  The first recursive test will apply the correction to the nominal state, transform the attitude error covariance, and predict the next state from inertial samples.
+The [Cessna 172 design](system.md) calls for a simulated recorder and recursive estimation on a computer.  The [wing replay](roll.mjs) starts with one aligned state, then predicts from inertial measurements and corrects with delayed GNSS velocities.  The [simulation plan](simulation.md) covers the [six proposed instruments](hardware.md), installation errors, and faults.
+
+## Recursive wing replay
+
+The [generator](checks/roll.py) prescribes a four-second roll at constant altitude and 50 m/s north.  Both trials use the same inertial samples and a nominal antenna offset of 4 m to the right.  The second trial adds local antenna motion with peak speed 0.25 m/s.  The estimator assumes a rigid mounting in both runs.
+
+```sh
+python3 -B checks/roll.py | node roll.mjs -
+python3 -B checks/roll.py --flex-speed 0.25 | node roll.mjs -
+```
+
+| Estimated downward fuselage velocity (m/s) | Rigid | Moving antenna |
+|---|---:|---:|
+| After the first fix at 2.000 s | −0.000130 | 0.165679 |
+| After the next inertial step at 2.005 s | −0.000131 | 0.165769 |
+| Before the second fix at 2.200 s | −0.000133 | 0.169258 |
+| After the last fix at 4.000 s | 0.000058 | −0.040137 |
+
+The true downward velocity is zero, and every fix passed the gate.  The first moving-antenna correction assigned about two thirds of the antenna's local speed to the fuselage.  The model gave a standard deviation of 0.099 m/s at that epoch.  The [independent comparison](simulation.md#recursive-results) separates calculation error from the effect of an unmodeled movement.  The trial uses prescribed motion and synthetic packets without instrument noise or an aerodynamic model.
+
+The [recording and result formats](interface.md#synthetic-roll-recording) distinguish measurement time from the time the estimate becomes available.  The host processes 200 inertial intervals per second, with a fixed delay of 250 ms.  Appending `--series` to the Node.js command gives a 100 Hz JSON time series with covariance and decision history.  The `--json` option retains every inertial step.
 
 ## Stationary turn
 
@@ -130,6 +150,8 @@ python3 -B checks/wing.py
 python3 -B checks/motion.py
 python3 -B checks/storage.py
 python3 -B checks/fusion.py
+python3 -B checks/trial.py
+python3 -B checks/continuous.py
 ```
 
 The proof build also requires Git, Make, and [Elan](https://github.com/leanprover/elan).  Lake uses the [pinned dependencies](lake-manifest.json).  The build audits the axioms, replays the proofs in fresh Lean processes, rebuilds the WebAssembly files, and compares the result bits with Lean.  The audit allowed only `propext`, `Classical.choice`, and `Quot.sound`.

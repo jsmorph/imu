@@ -171,3 +171,14 @@ The [generator](checks/roll.py) supplies one aligned prediction at the start, on
 The trial closes each epoch 250,000 µs after measurement and includes records completed at that time.  Repeated packets within the window withhold the fix.  A late copy appears in the audit and leaves a closed epoch unchanged.  The [version 1 replay](#receiver-replay) checks duplicates across its whole input.  It continues to reproduce the review's [late-copy case](review.md#replay-assumptions).
 
 The generator evaluates the prescribed motion and rounds GNSS velocity to mm/s.  It supplies a synthetic noise matrix without drawing random errors from that matrix.  The calibrated inertial samples and selected fields of the UBX frames test the estimator inputs.  They omit bus transactions, receiver tracking, and the sensor acquisition chain.
+
+The [replay command](roll.mjs) reads a file or standard input (`-`).  With `--json` it writes `synthetic-estimate-v1` containing a trace at each sample.  With `--series` it keeps the trace at multiples of 10,000 µs and requires the sample interval to divide 10,000 µs.  Both modes retain all observation decisions and include the output interval `intervalUs` and SHA-256 digests of the input bytes and the WebAssembly file.
+
+| Result | Meaning |
+|---|---|
+| `trace` | Measurement and availability times in µs, zero-based sample index, nominal state, and full stored covariance after any correction |
+| `epochs` | Scheduled fixes reached during replay, packet indices when available, pre-correction estimate, and decision, with the squared distance interval when computed |
+| `discarded` | Records excluded by the matcher, identified by index in `samples` or `packets` |
+| `stop` | First unprocessed sample time, its deadline, and the reason, or `null` at the end of the requested trajectory |
+
+The matcher can inspect the complete file for the audit.  Only arrivals through the inclusive deadline can affect an estimate.  A missing or invalid IMU increment ends propagation.  The [replay tests](checks/trial.py) compare a closed prefix and a late duplicate against the same estimates from a complete log.

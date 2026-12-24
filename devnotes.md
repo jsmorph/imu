@@ -99,7 +99,7 @@ The first proposed [recursive trial](simulation.md#first-recursive-comparison) s
 - [x] Derive the proposed Earth-relative antenna velocity and its attitude derivative.
 - [x] Check the proposed derivatives numerically and compare the correlated update with Gaussian conditioning.
 - [x] Ask exaspec for proofs of the [reset and covariance bound](system.md#correction-and-reset), including the rounding steps.
-- [ ] Compare consecutive compiled predictions and corrections with an independent calculation.
+- [x] Compare consecutive compiled predictions and corrections with an independent calculation.
 - [ ] Replay raw simulated records under changes to arrival order and source health.
 
 I used central differences to check the proposed error dynamics, moving antenna, magnetic observation, and [right Jacobian](https://arxiv.org/pdf/1812.01537#page=15).  I also compared the update for correlated observation noise against the conditional covariance computed from the inverse joint covariance.  The sampled comparisons agreed within the numerical tolerances.  These exploratory calculations checked the design equations.  The [Lean proofs](README.md#verification) cover the existing fixed-offset update under their stated assumptions.
@@ -126,7 +126,7 @@ The [reference model](Imu/Wing.lean) gives the gyro and specific force for the [
 
 - [x] Check the derivative of the analytic roll, rotation direction, and specific force in the flat model.
 - [x] Compare generated velocities with position differences and rerun the compiled update.
-- [ ] Test the accepted correction and the next prediction against an independent trajectory.
+- [x] Test the accepted correction and the next prediction against an independent trajectory.
 
 ### Motion calls
 
@@ -154,7 +154,7 @@ The [fraction tests](checks/storage.py) use a relative limit of $10^{-10}$.  Wit
 
 - [x] Check that a positive but wide interval can stop reuse.
 - [x] Check the transformation of a dense covariance with exact fractions.
-- [ ] Compare the repeated predictions and accepted updates with a separate calculation.
+- [x] Compare the repeated predictions and accepted updates with a separate calculation.
 
 ### Delayed wing records
 
@@ -162,7 +162,7 @@ The [trial clock](interface.md#synthetic-roll-recording) crosses a GPS week boun
 
 - [x] Keep the original packet replay reproducible.
 - [x] Exclude future packets and samples from closed epochs.
-- [ ] Check the correction at 2.000 s and the first subsequent prediction.
+- [x] Check the correction at 2.000 s and the first subsequent prediction.
 
 ### Prediction and reset derivatives
 
@@ -177,3 +177,15 @@ The [combined program](Imu/Fusion.lean) returns both arrays from the same decisi
 We compared the generated allocation equations for the combined program with those for the separate programs.  Rewriting both sides with their generated `bound_eq` lemmas permits reuse of the earlier proofs without unfolding the generated modules.  The [host proof](Imu/FusionHost.lean) accounts for argument placement and the complete computation.  The single-epoch velocity module retains its one-page initial memory.
 
 The [tests](checks/fusion.py) check all failure stages and compare the returned words, including negative zero, with the incoming words.  One test couples the north velocity and roll errors and enlarges the yaw variance to $10^{12}$ rad².  The observation passes the gate and both pre-reset storage checks, then fails the reset width check.  This artificial scale ratio isolates a late failure in the code.
+
+### Recursive wing trial
+
+The [replay](roll.mjs) uses a new WebAssembly instance for every step and copies the result before releasing all arrays.  Its [test](checks/trial.py) advances a separate estimate using the same initial state and observations.  The reference uses a different calculation of the transition and reset matrices and a rational Joseph update.  A comparison at every step includes the prediction saved immediately before each correction.
+
+The [trial results](simulation.md#recursive-results) separate two discrepancies.  Unmodeled antenna motion changes the inferred fuselage velocity even though the gate passes.  With observations disabled, the discrete transition gives a smaller east-position variance than the continuous calculation.  The numerical width check bounds neither of these errors.
+
+- [x] Compare the state and all covariance entries at both signs of the 1 m and 4 m offsets.
+- [x] Check the first estimate after a delayed correction and compare its 100 Hz series with the complete trace.
+- [x] Exercise a duplicate at the deadline, a late fix, an outlier, recovery, and loss of an inertial sample.
+- [x] Refine the independent quadrature and the prediction interval separately.
+- [ ] Prove the continuous comparison equations and the eligibility rule for a closed epoch.

@@ -20,10 +20,10 @@ def initial_state():
     return [0, 0, 0, SPEED, 0, 0, math.cos(phi/2), math.sin(phi/2), 0, 0, *([0]*6)]
 
 
-def recording(*, flex_speed=0, wing=4):
+def recording(*, flex_speed=0, wing=4, step_us=STEP):
     source = {"receiver": "A", "boot": 1}
     samples, packets = [], []
-    for us in range(0, DURATION+1, STEP):
+    for us in range(0, DURATION+1, step_us):
         rate, force = inertial(us / 1e6)
         samples.append(dict(measuredUs=us, receivedUs=us+800, data=rate+force))
     for us in range(FIRST, DURATION+1, PERIOD):
@@ -34,7 +34,7 @@ def recording(*, flex_speed=0, wing=4):
                                   220000 if us == FIRST else 15000, 20000))
     return dict(format="synthetic-roll-v1", origin=dict(week=2450, towMs=ORIGIN),
                 gnss=dict(source, arm=[0, wing, 0], firstUs=FIRST, periodUs=PERIOD),
-                stepUs=STEP, durationUs=DURATION, recordedThroughUs=DURATION+250000,
+                stepUs=step_us, durationUs=DURATION, recordedThroughUs=DURATION+250000,
                 initial=dict(state=initial_state(), prior=turn()[6]), threshold=16.266,
                 limit=1e-10, samples=samples, packets=sorted(packets, key=lambda p: p["receivedUs"]))
 

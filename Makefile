@@ -43,6 +43,9 @@ host-test: build
 	python3 -B checks/fusion.py --source
 	python3 -B checks/replay.py
 	python3 -B checks/roll.py | node checks/schedule.mjs
+	python3 -B checks/wing.py
+	python3 -B checks/trial.py
+	python3 -B checks/continuous.py
 
 compiler: build
 	$(LAKE) -R build leanexe/native-verified

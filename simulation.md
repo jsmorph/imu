@@ -134,6 +134,51 @@ python3 -B checks/roll.py | node checks/schedule.mjs
 | Append a duplicate after the deadline. | The audit reports the late copy.  All decisions through the deadline agree with the original replay. |
 | Add local motion to the right antenna while keeping the same fuselage trajectory. | The scorer measures how much of that motion the estimator assigns to the fuselage, including cases that pass the gate. |
 
+### Recursive results
+
+The [estimator](host/trial.mjs) uses a single [LeanExe call](Imu/Fusion.lean) per prediction and another per observation.  The trial starts from the prescribed state and a diagonal prior.  Initial standard deviations per axis are 1.5 m, 0.15 m/s, 0.04 rad, 0.004 rad/s, and 0.04 m/s².  Biases stay constant between observations and the test adds no process noise.  It sets the gate to 16.266 and the [storage limit](interface.md#storage-and-transport) to $10^{-10}$.
+
+The first GNSS correction at 2.000 s is available at 2.250 s.  Each run uses one receiver at a signed offset $y$ from the fuselage, with positive $y$ to the right.  All fixes passed the gate.  The table gives the inferred downward velocity of the fuselage in m/s, whose true value was zero.
+
+| $y$ (m) | Rigid, after first fix | Moving, after first fix | Moving, next sample | Moving, before second fix | Moving, after final fix |
+|---:|---:|---:|---:|---:|---:|
+| −4 | 0.000132 | 0.16594 | 0.16603 | 0.16953 | −0.03640 |
+| −1 | −0.000133 | 0.16659 | 0.16668 | 0.17019 | −0.03753 |
+| 1 | 0.000134 | 0.16685 | 0.16695 | 0.17046 | −0.03828 |
+| 4 | −0.000130 | 0.16568 | 0.16577 | 0.16926 | −0.04014 |
+
+The imposed motion is identical at each station.  Comparing these rows measures the estimator's response to offset and rounding with that disturbance held fixed.  Ranking installations requires a model or measurements of local motion at each station.  The trial also holds the receiver covariance fixed without drawing random GNSS errors.  The resulting standard deviations describe the filter's model, and the runs cannot establish probability of coverage.
+
+The [reference estimator](checks/trial.py) advances its own state and covariance from the initial conditions.  It applies the error equations to basis vectors, uses quaternion products and a series for the reset, and evaluates the [Joseph covariance](checks/reference.py) with exact fractions on its binary64 observation inputs.  It rounds back to binary64 between operations and symmetrizes each propagated covariance.  It omits the production code's diagonal allowance.  Across both motion cases at all four stations, the largest differences at any step were $7.4\times10^{-13}$ m in position, $3.5\times10^{-13}$ m/s in velocity, and $3.7\times10^{-11}$ in a covariance entry divided by the product of the two reference standard deviations.
+
+```sh
+python3 -B checks/trial.py --placements
+python3 -B checks/continuous.py
+```
+
+### Continuous covariance comparison
+
+The [continuous comparison](checks/continuous.py) omits GNSS, retains the same initial covariance, and propagates the small errors along the prescribed trajectory.  Let $R(t)$ take body coordinates to navigation coordinates, $g$ denote downward gravity, and $h=R\delta\theta$.  With no acceleration of the origin, $Rf=-g$.  For constant bias errors, the [flat-frame derivatives](Imu/Dynamics.lean) give $\dot h=-R\delta b_g$ and $\delta\dot v=[g]_\times h-R\delta b_a$.
+
+```math
+\begin{aligned}
+M_k(t)&=\int_0^t\frac{(t-s)^k}{k!}R(s)\,ds,\\
+h(t)&=h(0)-M_0(t)\delta b_g,\qquad \delta\theta(t)=R(t)^\top h(t),\\
+\delta v(t)&=\delta v(0)+[g]_\times(t h(0)-M_1(t)\delta b_g)-M_0(t)\delta b_a,\\
+\delta p(t)&=\delta p(0)+t\delta v(0)+[g]_\times(t^2 h(0)/2-M_2(t)\delta b_g)-M_1(t)\delta b_a.
+\end{aligned}
+```
+
+Applying these equations to each basis vector gives the transition $\Phi$ at four seconds.  The reference covariance is $\Phi P_0\Phi^\top$.  For each entry the test divides the difference between stored and reference covariances by the corresponding reference standard deviations.  Doubling the Simpson quadrature from 2,048 to 4,096 subintervals changed the scaled reference entries by at most $4.2\times10^{-15}$.  This checks convergence numerically.
+
+| Sample rate (Hz) | Largest absolute scaled difference | Relative east-position variance difference |
+|---:|---:|---:|
+| 200 | $3.72\times10^{-6}$ | $-1.78\times10^{-7}$ |
+| 400 | $9.31\times10^{-7}$ | $-4.46\times10^{-8}$ |
+| 800 | $2.33\times10^{-7}$ | $-1.11\times10^{-8}$ |
+
+The stored variance of east position is below the continuous reference at every tested rate.  The difference falls by a factor near four each time the step halves.  The [storage guarantee](Imu/StorageProof.lean) bounds rounding for the discrete transform supplied to the call.  Extending it to continuous motion requires an allowance for the difference between the two transitions.
+
 ### Flight comparisons
 
 A full trial starts cold on the ground and proceeds through taxi, engine run-up, takeoff, climb, a banked turn, descent, approach, flare, and rollout.  Repeated runs vary loading, crosswind, gusts, and [Dryden turbulence](https://ntrs.nasa.gov/citations/20190000875).  A test of navigation error holds the controls and flight trajectory fixed across estimators.  A later test with estimated state driving the controls would change the trajectory and require separate comparisons.

@@ -1,8 +1,8 @@
 # Cessna 172 navigation system
 
-The proposed Cessna 172 recorder captures simulated measurements from two inertial measurement units (IMUs), two global navigation satellite system (GNSS) receivers, and two magnetometers.  A computer replays the recording to estimate the motion of a fixed point on the fuselage.  The [existing LeanExe program](README.md#measurement-algorithm) performs one velocity correction.  Recursive estimation, the recorder, and onboard execution remain to be implemented.
+The proposed Cessna 172 recorder captures simulated measurements from two inertial measurement units (IMUs), two global navigation satellite system (GNSS) receivers, and two magnetometers.  A computer replays the recording to estimate the motion of a fixed point on the fuselage.  The [first recursive trial](README.md#recursive-wing-replay) uses one IMU, one wing receiver, and a prescribed initial state.  The full recorder, source selection, and onboard execution remain open.
 
-The first target is a 100 Hz time series of estimates, uncertainty, source history, and reasons for accepting or withholding each update.  The [execution measurements](review.md#execution-cost) favor recording first and running the estimator on a computer.  The [simulation plan](simulation.md) defines how to test motion, timing, and failures against known trajectories.
+The [100 Hz output](interface.md#synthetic-roll-recording) includes estimates, uncertainty, source records, and reasons for accepting or withholding each update.  The [execution measurements](review.md#execution-cost) favor recording first and running the estimator on a computer.  The [simulation plan](simulation.md) defines how to test motion, timing, and failures against known trajectories.
 
 ## Recording and replay
 
@@ -21,7 +21,7 @@ The recording header identifies the format, time bases, device models and settin
 
 The host extends the recorder's monotonic counter across wraps and separates resets.  For each device and boot, replay estimates an offset and rate from paired clock observations.  It checks the rate, fit error, age, and uncertainty against the configured clock model.  Ambiguous wraps, pulse identities, or restart boundaries invalidate the affected association.  The [receiver protocol](hardware.md#from-a-receiver-to-an-observation) distinguishes GPS time, UTC, and the next pulse.  IMU and magnetic sample times also depend on acquisition and filter delay.
 
-The [version 1 replay](interface.md#receiver-replay) uses complete files and recorded predictions.  The proposed recursive replay reads events in arrival order, constructs its own predictions, and records the information available at each decision.  An end-of-run audit can identify a later duplicate without changing a prior decision.
+The [version 1 replay](interface.md#receiver-replay) uses complete files and recorded predictions.  The recursive trial groups records by measurement time, excludes records received after each deadline, and constructs its own predictions.  The proposed recorder will process the same decisions from a bounded queue in arrival order.  An end-of-run audit can identify a later duplicate without changing a prior decision.
 
 ### Event order
 
@@ -171,7 +171,7 @@ True heading comes from the horizontal projection of the forward axis and course
 
 ## Delivery and verification
 
-Each step produces a recording, a decision trace, and a comparison with the reference.  The proposed exaspec requests separate the mathematical statement, the numerical bounds, and the compiled execution.  The [WebAssembly and Clight proofs](README.md#verification) cover one velocity call under stated memory assumptions.  Repeated execution requires a proof that reading and releasing each result restores the conditions for the next call.  The host keeps an independently owned prediction until a complete replacement passes all checks.
+Each step produces a recording, a decision trace, and a comparison with the reference.  The proposed exaspec requests separate the mathematical statement, the numerical bounds, and the compiled execution.  The [combined WebAssembly proofs](README.md#verification) cover one prediction or observation per fresh instance and show that the returned estimate remains valid for the next call.  The host copies the result and releases the arrays.  Reusing a single instance requires a separate proof of the allocator state across calls.
 
 | Step | Demonstration | Evidence needed before advancing |
 |---|---|---|
