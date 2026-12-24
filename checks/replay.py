@@ -54,11 +54,13 @@ class Replay(unittest.TestCase):
         for record in log["predictions"] + log["packets"]:
             record["receiver"] = "A"
         self.assertEqual(replay(log)["epochs"][0], out["epochs"][0])
-        log["predictions"][0]["r"] = [0, 0, 0]
-        first = replay(log)["epochs"][0]
-        self.assertEqual(first["reason"], "outlier")
-        self.assertEqual(first["result"]["lower"], [])
-        self.assertEqual(first["result"]["upper"], [])
+        omitted = turn_recording(omit_offset=True)
+        self.assertEqual(omitted["packets"], turn_recording()["packets"])
+        for obs in replay(omitted)["epochs"]:
+            self.assertEqual(obs["reason"], "outlier")
+            self.assertGreater(obs["result"]["lo"], 31)
+            self.assertEqual(obs["result"]["lower"], [])
+            self.assertEqual(obs["result"]["upper"], [])
 
     def test_rejected_frames(self):
         for key, value, reason in [

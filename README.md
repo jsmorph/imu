@@ -6,15 +6,14 @@ This project uses [exaspec](https://exaspec.com) to build a navigation estimator
 
 An antenna 0.60 m forward of a stationary pivot moves 0.94 m/s to the right at a clockwise yaw rate of 90°/s.  With the body level and pointing north, a receiver on that antenna should measure about 0.94 m/s east.  Comparing that reading with zero can cause the filter to reject a valid measurement.
 
-The [packet replay](replay.mjs) runs the [WebAssembly program](dist/velocity.wasm) with Node.js.  The [example](examples/turn.json) contains synthetic receiver packets from two antennas.  The first velocity packet arrives 220 ms after measurement, 20 ms past the next prediction epoch.  The replay uses the measurement epoch to find the corresponding prediction.  The tests use Python 3.10 or later for an independent calculation with exact fractions.
+The [packet replay](replay.mjs) runs the [WebAssembly program](dist/velocity.wasm) with Node.js.  The [example](examples/turn.json) contains synthetic receiver packets from two antennas.  The first velocity packet arrives 220 ms after measurement, 20 ms past the next prediction epoch.  The replay uses the measurement epoch to find the corresponding prediction.
 
 ```sh
 node replay.mjs examples/turn.json
-python3 -B checks/run.py
-python3 -B checks/replay.py
+python3 -B checks/fixture.py --omit-offset | node replay.mjs -
 ```
 
-The numerical test before conversion to integer mm/s uses an antenna 0.60 m forward, 0.08 m right, and 0.15 m above the pivot.  The squared Mahalanobis distance uses the inverse innovation covariance to weight the velocity residual.  With the specified offset, the computed interval lies within `[0, 2.90e-29]`.  Assuming a zero offset gives 31.2822, above the test threshold of 16.266.
+The first command accepts both observations.  The second uses the same packets and sets both antenna offsets to zero.  The squared Mahalanobis distances then exceed 31, above the test threshold of 16.266.  Both observations are rejected, and neither result contains estimates.
 
 ## Measurement and result
 
@@ -25,6 +24,13 @@ The [velocity function](Imu/Velocity.lean) checks the inputs and compares the sq
 ## Proofs and tests
 
 The [geometry proofs](Imu/Geometry.lean) derive antenna velocity from position and establish the signs of the derivatives.  The [correction proof](Imu/CorrectionProof.lean) connects interval arithmetic on binary64 inputs to the exact linearized update and the Joseph covariance formula.  The [posterior proof](Imu/Posterior.lean) establishes that the exact pre-reset covariance is positive definite.  The [compiled program theorem](Imu/Master.lean) identifies the output with the Lean result for a call from a ready store with valid argument representations and space for 57,280 more bytes.  The [file proof](checks/File.lean) checks the distributed WebAssembly bytes against that module.
+
+The tests require Python 3.10 or later.  They use exact fractions to check the distance and every returned interval.  The numerical turn case uses the forward antenna before velocity quantization, with diagonal measurement noise.  Its distance interval lies within `[0, 2.90e-29]`.  Omitting that antenna offset gives 31.2822.
+
+```sh
+python3 -B checks/run.py
+python3 -B checks/replay.py
+```
 
 A source build requires Git, Make, [Elan](https://github.com/leanprover/elan), Node.js, and Python.  Lake uses the pinned revisions in the [dependency manifest](lake-manifest.json).  The first command fetches the mathlib cache.
 

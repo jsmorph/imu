@@ -1,4 +1,5 @@
 """Make the synthetic replay file from two body orientations and full UBX frames."""
+import argparse
 import json
 import math
 import struct
@@ -15,7 +16,7 @@ def frame(message, payload):
     return (b"\xb5\x62" + body + bytes([a, b])).hex()
 
 
-def turn_recording():
+def turn_recording(*, omit_offset=False):
     v, _, g, b, arm, _, prior, _ = turn()
     predictions, packets = [], []
     for i, name in enumerate(["A", "B"]):
@@ -27,7 +28,8 @@ def turn_recording():
         r = [arm[0] * (-1)**i, arm[1], arm[2]]
         rotation = [c, -s, 0, s, c, 0, 0, 0, 1]
         predictions.append(dict(source, towMs=tow, measuredUs=epoch, clockValid=True,
-                                v=v, R=rotation, g=g, b=b, r=r, prior=prior, threshold=16.266))
+                                v=v, R=rotation, g=g, b=b, r=[0, 0, 0] if omit_offset else r,
+                                prior=prior, threshold=16.266))
         north = round(-1000*g[2]*(c*r[1] + s*r[0]))
         east = round(1000*g[2]*(c*r[0] - s*r[1]))
         pvt, cov = bytearray(92), bytearray(64)
@@ -44,4 +46,8 @@ def turn_recording():
 
 
 if __name__ == "__main__":
-    print(json.dumps(turn_recording(), allow_nan=False, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--omit-offset", action="store_true",
+                        help="Assume zero offsets in the predictions and keep the same packets")
+    args = parser.parse_args()
+    print(json.dumps(turn_recording(omit_offset=args.omit_offset), allow_nan=False, indent=2))
