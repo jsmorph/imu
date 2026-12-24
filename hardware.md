@@ -20,7 +20,7 @@ The MAX-M10S [rate table](https://content.u-blox.com/sites/default/files/MAX-M10
 
 ## Bench model
 
-The [uninstalled assembly](model/README.md) groups the SPI instruments and GNSS receivers around the recorder.  Coax runs to the antennas, and each differential link ends beside a magnetometer.  The [replay computer](model/computer.mjs) illustrates offline processing.  Its screen plots the estimated downward fuselage velocity for two [simulated rolls](simulation.md#recursive-results).  The [signal diagram](model/system.svg) shows the recording that passes between stages.
+The [uninstalled assembly](model/README.md) groups the SPI instruments and GNSS receivers around the recorder.  Coax runs to the antennas, and each differential link ends beside a magnetometer.  The computer processes the recording separately.  The [signal diagram](model/system.svg) includes that stage.
 
 | Part | Dimension used in the model |
 |---|---|
@@ -30,7 +30,7 @@ The [uninstalled assembly](model/README.md) groups the SPI instruments and GNSS 
 | [LIS2MDL, figure 10](https://www.st.com/resource/en/datasheet/lis2mdl.pdf#page=28) | 2 × 2 × 0.7 mm body |
 | [PCA9615, package outline](https://www.nxp.com/docs/en/data-sheet/PCA9615.pdf#page=21) | 3 × 3 mm body, 0.5 mm lead pitch |
 
-The carrier under the recorder represents connections to both expansion headers.  A harness identifies a signal group, and its drawn leads omit pin assignments and internal routing.  The supports, power supply, antenna housings, carrier boards, connectors, and computer illustrate possible arrangements.  The shortened cables and bench positions supply no geometry to the estimator.  A build requires selected parts, a wiring diagram, clearance checks, and measured installation offsets.
+The carrier under the recorder represents connections to both expansion headers.  A harness identifies a signal group, and its drawn leads omit pin assignments and internal routing.  The supports, power supply, antenna housings, carrier boards, and connectors illustrate possible arrangements.  The shortened cables and bench positions supply no geometry to the estimator.  A build requires selected parts, a wiring diagram, clearance checks, and measured installation offsets.
 
 ## From a receiver to an observation
 

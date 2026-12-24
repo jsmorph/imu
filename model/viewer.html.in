@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inertial recorder and replay · Cessna 172 system study</title>
+<title>Inertial recorder · Cessna 172 system study</title>
 <style>
 :root{font:15px/1.45 system-ui,sans-serif;color:#172b3a;--line:#c9d4da;--sub:#455f70;--field:#f4f6f7;--a:#006860;--b:#a94915}
 *{box-sizing:border-box}
@@ -52,7 +52,7 @@ footer{padding:12px 0 20px;align-items:baseline}
 <header>
   <div>
     <div class="label">Cessna 172 / Proposed hardware</div>
-    <h1>Inertial recorder and replay</h1>
+    <h1>Inertial recorder</h1>
   </div>
   <nav aria-label="View">
     <button id="assembly" aria-pressed="true" aria-controls="model">3D assembly</button>
@@ -64,9 +64,7 @@ footer{padding:12px 0 20px;align-items:baseline}
   <div class="controls">
     <div class="tools">
       <select id="selection" aria-label="Channel or part" disabled>
-        <option value="all">Complete system</option>
-        <option value="kit">Recorder assembly</option>
-        <option value="Replay">Replay computer</option>
+        <option value="all">Complete assembly</option>
         <option value="Common">Recorder and power</option>
         <option value="A">Channel A</option>
         <option value="B">Channel B</option>
@@ -83,9 +81,9 @@ footer{padding:12px 0 20px;align-items:baseline}
     </div>
   </div>
   <div id="warning" role="alert" hidden></div>
-  <canvas id="scene" tabindex="0" aria-label="Recorder and remote instruments beside a computer replaying two simulated rolls" aria-describedby="help"></canvas>
+  <canvas id="scene" tabindex="0" aria-label="Uninstalled recorder with two GNSS antennas and two remote magnetic sensors" aria-describedby="help"></canvas>
   <div class="inspection" aria-live="polite">
-    <h2 id="name">Complete system</h2>
+    <h2 id="name">Complete assembly</h2>
     <div>
       <p id="detail"></p>
       <p id="help">Select a part to identify it.  Drag or use the arrow keys to rotate.  Shift-drag pans.  Scroll, pinch, or press + or − to zoom.</p>
@@ -188,7 +186,7 @@ function inspect(gl,model,bytes,start) {
       vec3 N=normalize(n);
       float lit=shadow(N);
       if(mode==2) {
-        outColor=vec4(vec3(.956,.965,.97)*(.925+lit*.075),1.);
+        outColor=vec4(vec3(.956,.965,.97)*(.86+lit*.14),1.);
         return;
       }
       vec3 L=normalize(vec3(-.67,1.4,.52));
@@ -239,7 +237,7 @@ function inspect(gl,model,bytes,start) {
     const group=node.extras.channel;
     if(!groups[group]) {
       groups[group]=document.createElement("optgroup");
-      groups[group].label=({Common:"Recorder",Replay:"Offline replay"})[group]??"Channel "+group;
+      groups[group].label=group==="Common"?"Recorder":"Channel "+group;
       select.append(groups[group]);
     }
     groups[group].append(new Option(node.name,String(i)));
@@ -264,7 +262,7 @@ function inspect(gl,model,bytes,start) {
     const rows=[right.map(x=>2*x/w),up.map(x=>2*x/h),eye.map(x=>-x)];
     return [0,1,2,3].flatMap(i=>[...rows.map(v=>i<3?v[i]:-dot(v,center)),i===3?1:0]);
   }
-  const sun=projection(basis(Math.atan2(-.67,.52),Math.atan2(1.4,Math.hypot(.67,.52))),[.17,.06,0],1.02,1.02);
+  const sun=projection(basis(Math.atan2(-.67,.52),Math.atan2(1.4,Math.hypot(.67,.52))),[0,0,0],.52,.52);
   const light=gl.createTexture(), fb=gl.createFramebuffer(), target=gl.TEXTURE_2D;
   gl.bindTexture(target,light);
   gl.texStorage2D(target,1,gl.DEPTH_COMPONENT24,2048,2048);
@@ -279,16 +277,13 @@ function inspect(gl,model,bytes,start) {
   gl.useProgram(studio);
   gl.uniformMatrix4fv(uniforms.sun,false,sun);
   const info={
-    all:"Two instrument channels share one recorder.  A computer replays a recording from one channel.  The display compares the estimated fuselage velocity for a rigid antenna and one that moves relative to the fuselage.",
-    Replay:"The fuselage stays at constant altitude through both simulated rolls.  In one trial the antenna moves downward at 0.25 m/s relative to its nominal position at the first fix.  The plot shows the resulting estimate, including each correction.",
-    kit:"Two receivers and two inertial sensors sit near the recorder.  Coax runs to each GNSS antenna.  Differential clock and data pairs connect the remote magnetometers.",
-    Common:"The proposed NUCLEO-F767ZI recorder uses one timer for both channels.  The lower carrier represents the header connections.  Power enters at the rear.",
+    all:"Two receivers and two inertial sensors sit near the recorder.  Coax runs to each GNSS antenna.  Differential clock and data pairs connect the remote magnetometers.",
+    Common:"The NUCLEO-F767ZI records both channels against a common timer.  The lower carrier represents the header connections.  Power enters at the rear.",
     A:"The teal channel uses UART4, TIM2 channel 1, SPI4, and I²C1.",
     B:"The orange channel uses USART6, TIM2 channel 3, SPI5, and I²C2."
   };
-  let yaw=.18, tilt=.88, center=[0,.013,-.008], scale=1;
-  const selected=s=>select.value==="all"||select.value===s.group||
-    select.value===String(s.i)||(select.value==="kit"&&s.group!=="Replay");
+  let yaw=.26, tilt=.94, center=[0,.013,-.008], scale=1;
+  const selected=s=>select.value==="all"||select.value===s.group||select.value===String(s.i);
   const isolated=()=>$("alone").getAttribute("aria-pressed")==="true";
   let visible;
   function updateScene() {
@@ -350,13 +345,8 @@ function inspect(gl,model,bytes,start) {
   }
   function choose(value,frame=true) {
     select.value=value;
-    if(frame&&(value==="kit"||value==="Replay"))$("alone").setAttribute("aria-pressed","true");
     updateScene();
     const node=model.nodes[value];
-    if(frame&&node?.name==="Down velocity") {
-      yaw=.10;
-      tilt=25*Math.PI/180;
-    }
     $("name").textContent=select.selectedOptions[0].text;
     $("name").style.color=({A:"var(--a)",B:"var(--b)"})[node?.extras.channel??value]??"inherit";
     $("detail").textContent=node?.extras.description??info[value];
@@ -386,8 +376,8 @@ function inspect(gl,model,bytes,start) {
     render();
   }
   function reset() {
-    yaw=.18;
-    tilt=.88;
+    yaw=.26;
+    tilt=.94;
     choose("all");
   }
   const pointers=new Map();
@@ -447,7 +437,7 @@ function inspect(gl,model,bytes,start) {
   $("in").onclick=()=>zoom(1.28);
   $("out").onclick=()=>zoom(1/1.28);
   $("plan").onclick=()=>{yaw=0;tilt=Math.PI/2;fit();};
-  $("angle").onclick=()=>{yaw=.18;tilt=.88;fit();};
+  $("angle").onclick=()=>{yaw=.26;tilt=.94;fit();};
   $("reset").onclick=reset;
   document.querySelectorAll(".controls [disabled]").forEach(el=>el.disabled=false);
   new ResizeObserver(()=>{

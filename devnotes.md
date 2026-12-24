@@ -213,6 +213,4 @@ The [bench model](model/README.md) uses the [published dimensions](hardware.md#b
 
 The [offline viewer](model/explore.html) embeds the same geometry and diagram as the individual files.  In Chromium I selected the receiver channels, isolated the header carrier under the recorder, and checked the top and oblique views.  The GLB and SVG downloads matched the originals byte for byte.  The [generator](model/assembly.mjs) rebuilds the model and viewer.  The [still image](model/assembly.png) comes from a separate render of that geometry.
 
-### Replay on the computer display
-
-The [display geometry](model/computer.mjs) comes from the [simulated recorder](checks/roll.py) and the [recursive filter](dist/fusion.wasm).  The plot uses the full 200 Hz trace.  The [100 Hz output](interface.md#synthetic-roll-recording) keeps every other sample.  Each plotted correction joins the prediction and the updated velocity at the same measurement time.  The two estimates coincide until the first fix at two seconds.  I read the line segments back from the GLB, inverted the display placement and axis scales, and compared both traces with the command-line replay.  The largest difference in velocity was below $10^{-6}$ m/s.  That comparison measures drawing precision.
+I removed the replay computer from the [bench view](model/bench.png) and the 3D assembly.  Both now show the hardware that collects and records the measurements.  The [signal diagram](model/system.svg) follows the recording through offline replay.
