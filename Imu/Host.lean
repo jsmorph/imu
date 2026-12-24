@@ -21,8 +21,10 @@ arrays of at most 258 elements in total leave a ready store whose parameters rep
 arguments as borrowed values that move no object, with `top` at most 6,608 and room for the 57,280
 bytes of `velocity_master`.  `hostCall_runs` applies `velocity_master` there: the call of
 function 50, the export `velocity`, returns the words of `velocity v R g b r z prior noise t`
-without a trap and leaves `top` at most 63,888.  `allocCalls_initial` states the eight calls of the
-export `alloc` that give these placements.
+without a trap and leaves `top` at most 63,888.  `hostCall_ready_runs` states the call from any
+ready store with room for the blocks and the 57,280 bytes, such as the store that earlier calls
+leave in the same instance.  `allocCalls_initial` states the eight calls of the export `alloc` that
+give the placements.
 
 These theorems concern the stores of Talos's model.  The host's writes are those of
 `Verified.Examples.HostArrays.writeArray`, and the host must make no other call, write, or memory
@@ -300,6 +302,55 @@ theorem hostCall_runs (env : HostEnv Unit) (v R g b r z prior noise : Array Floa
           (posterior R g b r prior noise).PosDef) :=
   hostCall_start_runs velocity_ready initial_top initial_free initial_cap env
     v R g b r z prior noise t hsize
+
+/-- The call of the export `velocity` on arguments placed in any ready store with room for their
+blocks and the 57,280 bytes of `velocity_master`, such as a store that earlier calls and releases
+leave: the call returns the words of `velocity v R g b r z prior noise t` without a trap and raises
+`top` by at most the blocks and 57,280 bytes.  The free list may hold blocks, so the placements
+need not lie at `top`. -/
+theorem hostCall_ready_runs {heap : Heap} {store : Store Unit}
+    (hR : Ready compiled.module compiled.tables heap store) (env : HostEnv Unit)
+    (v R g b r z prior noise : Array Float) (t : Float)
+    (hroom : heap.Within store compiled.module
+      (blockBytes [v, R, g, b, r, z, prior, noise] + 57280)) :
+    let out := placeAll heap store [v, R, g, b, r, z, prior, noise]
+    Runs false env compiled.module 50 out.2.1 (params out.2.2 t).reverse
+      fun final values => ∃ heap' : Heap,
+        Represent.owned heap' final values.reverse (velocity v R g b r z prior noise t) ∧
+        Ready compiled.module compiled.tables heap' final ∧
+        heap'.top.toNat ≤ heap.top.toNat + blockBytes [v, R, g, b, r, z, prior, noise] + 57280 ∧
+        (velocity v R g b r z prior noise t).spec v R g b r z prior noise t ∧
+        ((velocity v R g b r z prior noise t).status = 0 →
+          (posterior R g b r prior noise).PosDef) := by
+  intro out
+  obtain ⟨hReady, hPlaced⟩ :=
+    placeAll_ready hR _ (hroom.mono (Nat.le_add_right _ _))
+  have hCapEq : out.2.1.memoryCap compiled.module 0 = store.memoryCap compiled.module 0 :=
+    Verified.Examples.HostArrays.memoryCap_congr hPlaced.caps _ 0
+  have hWithin : out.1.Within out.2.1 compiled.module 57280 :=
+    hroom.after hPlaced.top hCapEq
+  have hW := hroom
+  unfold Heap.Within at hW
+  have hCap := hR.2.1
+  have hb : blockBytes [v, R, g, b, r, z, prior, noise] =
+      448 + 8 * (v.size + R.size + g.size + b.size + r.size + z.size + prior.size +
+        noise.size) := by
+    simp only [blockBytes, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
+    omega
+  have hFits : Fits v R g b r z prior noise := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> omega
+  obtain ⟨k, hexp, f, hcall⟩ := velocity_master
+  obtain rfl := velocity_index k hexp
+  refine (hcall env out.1 out.2.1 (params out.2.2 t)
+    ((v, R, g, b, r, z, prior, noise, t) : Arguments) hReady (borrowed_args t hPlaced.arrays)
+    (by rw [moves_args]; exact Separate.nil) (fun i _ => by rw [moves_args]; exact Apart.nil)
+    hFits hWithin).mono ?_
+  rintro final values ⟨heap', ⟨hf, hspec, hpd⟩, hOwned, hReady', htop', -⟩
+  rw [hf] at hOwned hspec hpd
+  have htop'' : heap'.top.toNat ≤ out.1.top.toNat + 57280 := htop'
+  have hT : out.1.top.toNat ≤ heap.top.toNat + blockBytes [v, R, g, b, r, z, prior, noise] :=
+    hPlaced.top
+  exact ⟨heap', hOwned, hReady', by omega, hspec, hpd⟩
 
 /-- The host's calls of function 0, the export `alloc`, one for each array of `as` in order:
 each call starts from the store that the earlier placements leave, returns the address of its
